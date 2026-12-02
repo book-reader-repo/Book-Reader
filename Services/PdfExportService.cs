@@ -93,7 +93,7 @@ namespace BookViewer.Services
                     if (includeAnswers)
                     {
                         var pageAnswers = ExtractAnswerPositions(html, pageSize.GetHeight());
-                        if (pageAnswers.Count > 0)
+                        if (pageAnswers.Length > 0)
                         {
                             using (var readMs = new MemoryStream(pageBytes))
                             using (var writeMs = new MemoryStream())
