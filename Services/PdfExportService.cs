@@ -55,7 +55,7 @@ namespace BookViewer.Services
                 }
                 Directory.CreateDirectory(tempDir);
 
-                const float pxToPt = 0.75f;
+                const float pxToPt = 1.0f;
                 var pdfStreams = new List<byte[]>();
 
                 for (int i = 0; i < totalPages; i++)
@@ -80,7 +80,6 @@ namespace BookViewer.Services
 
                     byte[] pageBytes;
 
-                    // 1. Generate the base HTML to PDF page
                     using (var ms = new MemoryStream())
                     {
                         using (var writer = new PdfWriter(ms))
@@ -92,7 +91,6 @@ namespace BookViewer.Services
                         pageBytes = ms.ToArray();
                     }
 
-                    // 2. If answers requested, overlay the SVG shapes safely using AppendMode
                     if (includeAnswers)
                     {
                         var pageAnswers = ExtractAnswerPositions(html, pageSize.GetHeight(), pxToPt);
@@ -151,16 +149,16 @@ namespace BookViewer.Services
             float widthPx = 1024f;
             float heightPx = 1344f;
 
-            var rezMatch = Regex.Match(
-                html,
-                @"id\s*=\s*[""']rez[""'][^>]*style\s*=\s*[""'][^""']*width\s*:\s*(\d+)px[^""']*height\s*:\s*(\d+)px",
-                RegexOptions.IgnoreCase);
-
-            if (rezMatch.Success)
+            var rezTagMatch = Regex.Match(html, @"<[^>]*\bid\s*=\s*[""']rez[""'][^>]*>", RegexOptions.IgnoreCase);
+            if (rezTagMatch.Success)
             {
-                if (TryParseFloat(rezMatch.Groups[1].Value, out float w) && w > 0)
+                string rezTag = rezTagMatch.Value;
+                var wMatch = Regex.Match(rezTag, @"\bwidth\s*:\s*([\d\.]+)\s*(?:px)?", RegexOptions.IgnoreCase);
+                var hMatch = Regex.Match(rezTag, @"\bheight\s*:\s*([\d\.]+)\s*(?:px)?", RegexOptions.IgnoreCase);
+
+                if (wMatch.Success && TryParseFloat(wMatch.Groups[1].Value, out float w) && w > 0)
                     widthPx = w;
-                if (TryParseFloat(rezMatch.Groups[2].Value, out float h) && h > 0)
+                if (hMatch.Success && TryParseFloat(hMatch.Groups[1].Value, out float h) && h > 0)
                     heightPx = h;
             }
 
@@ -174,8 +172,8 @@ namespace BookViewer.Services
             public float Y { get; set; }
             public float W { get; set; }
             public float H { get; set; }
-            public float ScaleX { get; set; } = 0.75f;
-            public float ScaleY { get; set; } = 0.75f;
+            public float ScaleX { get; set; } = 1.0f;
+            public float ScaleY { get; set; } = 1.0f;
         }
 
         private class AnswerPositions
@@ -186,6 +184,7 @@ namespace BookViewer.Services
         private AnswerPositions ExtractAnswerPositions(string html, float pageHeight, float pxToPt)
         {
             var result = new AnswerPositions();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
 
             var svgRegex = new Regex(
                 @"<svg\b(?<tag>[^>]*\bclass=[""'][^""']*\btbred\b[^""']*[""'][^>]*)>(?<content>[\s\S]*?)</svg>",
@@ -198,23 +197,30 @@ namespace BookViewer.Services
 
                 float leftPx = 0f, topPx = 0f, widthPx = 82f, heightPx = 32f;
 
-                var leftMatch = Regex.Match(tag, @"style=[""'][^""']*(?:^|;|\s)left:\s*(-?[\d\.]+)px", RegexOptions.IgnoreCase);
-                var topMatch = Regex.Match(tag, @"style=[""'][^""']*(?:^|;|\s)top:\s*(-?[\d\.]+)px", RegexOptions.IgnoreCase);
-                var widthAttr = Regex.Match(tag, @"\bwidth=[""']([\d\.]+)(?:px)?[""']", RegexOptions.IgnoreCase);
-                var heightAttr = Regex.Match(tag, @"\bheight=[""']([\d\.]+)(?:px)?[""']", RegexOptions.IgnoreCase);
+                var leftMatch = Regex.Match(tag, @"(?:^|[;""'\s])left\s*:\s*(-?[\d\.]+)\s*(?:px)?", RegexOptions.IgnoreCase);
+                var topMatch = Regex.Match(tag, @"(?:^|[;""'\s])top\s*:\s*(-?[\d\.]+)\s*(?:px)?", RegexOptions.IgnoreCase);
+                var widthMatch = Regex.Match(tag, @"\bwidth\s*(?:=|:)\s*[""']?([\d\.]+)\s*(?:px)?", RegexOptions.IgnoreCase);
+                var heightMatch = Regex.Match(tag, @"\bheight\s*(?:=|:)\s*[""']?([\d\.]+)\s*(?:px)?", RegexOptions.IgnoreCase);
 
                 if (leftMatch.Success && TryParseFloat(leftMatch.Groups[1].Value, out float parsedLeft)) leftPx = parsedLeft;
                 if (topMatch.Success && TryParseFloat(topMatch.Groups[1].Value, out float parsedTop)) topPx = parsedTop;
-                if (widthAttr.Success && TryParseFloat(widthAttr.Groups[1].Value, out float parsedWidth)) widthPx = parsedWidth;
-                if (heightAttr.Success && TryParseFloat(heightAttr.Groups[1].Value, out float parsedHeight)) heightPx = parsedHeight;
+                if (widthMatch.Success && TryParseFloat(widthMatch.Groups[1].Value, out float parsedWidth) && parsedWidth > 0) widthPx = parsedWidth;
+                if (heightMatch.Success && TryParseFloat(heightMatch.Groups[1].Value, out float parsedHeight) && parsedHeight > 0) heightPx = parsedHeight;
+
+                var translateMatch = Regex.Match(tag, @"transform\s*:\s*translate\(\s*(-?[\d\.]+)(?:px)?(?:\s*,\s*(-?[\d\.]+)(?:px)?)?\s*\)", RegexOptions.IgnoreCase);
+                if (translateMatch.Success)
+                {
+                    if (TryParseFloat(translateMatch.Groups[1].Value, out float tx)) leftPx += tx;
+                    if (translateMatch.Groups[2].Success && TryParseFloat(translateMatch.Groups[2].Value, out float ty)) topPx += ty;
+                }
 
                 float x = leftPx * pxToPt;
                 float y = pageHeight - ((topPx + heightPx) * pxToPt);
                 float w = widthPx * pxToPt;
                 float h = heightPx * pxToPt;
 
-                float vbWidth = widthPx > 0 ? widthPx : 1f;
-                float vbHeight = heightPx > 0 ? heightPx : 1f;
+                float vbWidth = widthPx;
+                float vbHeight = heightPx;
 
                 var viewBoxMatch = Regex.Match(tag, @"\bviewBox=[""']\s*(-?[\d\.]+)[,\s]+(-?[\d\.]+)[,\s]+([\d\.]+)[,\s]+([\d\.]+)\s*[""']", RegexOptions.IgnoreCase);
                 if (viewBoxMatch.Success &&
@@ -230,6 +236,9 @@ namespace BookViewer.Services
 
                 foreach (var d in ExtractAllShapePaths(content))
                 {
+                    string key = $"{leftPx:0.##}|{topPx:0.##}|{widthPx:0.##}|{heightPx:0.##}|{d}";
+                    if (!seen.Add(key)) continue;
+
                     result.Svgs.Add(new SvgOverlay
                     {
                         PathD = d,
@@ -356,7 +365,7 @@ namespace BookViewer.Services
                 float startX = 0f, startY = 0f;
                 float? lastCubicCtrlX = null, lastCubicCtrlY = null;
                 float? lastQuadCtrlX = null, lastQuadCtrlY = null;
-                bool hasPoint = false;
+                bool startNewSubpath = true;
 
                 float ToPdfX(float svgX) => shape.X + svgX * shape.ScaleX;
                 float ToPdfY(float svgY) => shape.Y + shape.H - (svgY * shape.ScaleY);
@@ -376,6 +385,7 @@ namespace BookViewer.Services
                             canvas.ClosePath();
                             currentX = startX;
                             currentY = startY;
+                            startNewSubpath = true;
                             lastCubicCtrlX = lastCubicCtrlY = lastQuadCtrlX = lastQuadCtrlY = null;
                             currentCmd = '\0';
                         }
@@ -416,7 +426,7 @@ namespace BookViewer.Services
 
                         if (upper == 'M')
                         {
-                            if (!hasPoint) { startX = nx; startY = ny; hasPoint = true; }
+                            if (startNewSubpath) { startX = nx; startY = ny; startNewSubpath = false; }
                             canvas.MoveTo(ToPdfX(nx), ToPdfY(ny));
                             currentX = nx;
                             currentY = ny;
@@ -430,7 +440,7 @@ namespace BookViewer.Services
                             currentY = ny;
                             lastCubicCtrlX = lastCubicCtrlY = lastQuadCtrlX = lastQuadCtrlY = null;
                         }
-                        else // T
+                        else
                         {
                             float cx = lastQuadCtrlX.HasValue ? 2 * currentX - lastQuadCtrlX.Value : currentX;
                             float cy = lastQuadCtrlY.HasValue ? 2 * currentY - lastQuadCtrlY.Value : currentY;
@@ -468,7 +478,7 @@ namespace BookViewer.Services
                             currentX = ex;
                             currentY = ey;
                         }
-                        else // Q
+                        else
                         {
                             float cx = isRel ? currentX + p1 : p1;
                             float cy = isRel ? currentY + p2 : p2;
