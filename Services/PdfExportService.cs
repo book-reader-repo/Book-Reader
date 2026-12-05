@@ -61,7 +61,13 @@ namespace BookViewer.Services
                 }
                 Directory.CreateDirectory(tempDir);
 
-                var pageSize = new PageSize(768f, 1008f);
+                // Use the book's real page dimensions (BookService reads these from
+                // <div id="rez" style="width:..px;height:..px">). Convert px -> pt
+                // so the PDF page matches the on-screen page exactly, with no
+                // extra whitespace above/below/beside the content.
+                float pageWidthPt  = _bookService.CurrentPageWidth  > 0 ? _bookService.CurrentPageWidth  * 0.75f : 768f;
+                float pageHeightPt = _bookService.CurrentPageHeight > 0 ? _bookService.CurrentPageHeight * 0.75f : 1008f;
+                var pageSize = new PageSize(pageWidthPt, pageHeightPt);
                 var pdfStreams = new List<byte[]>(totalPages);
 
                 for (int i = 0; i < totalPages; i++)
