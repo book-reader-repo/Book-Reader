@@ -80,41 +80,29 @@ namespace BookViewer.Services
                     converterProperties.SetCreateAcroForm(false);
                     converterProperties.SetBaseUri(Path.GetDirectoryName(filePath));
 
+                    // Get the EXACT dimensions of the book page
                     float pageWidthPt  = _bookService.CurrentPageWidth  > 0 ? _bookService.CurrentPageWidth  * PxToPt : 768f;
                     float pageHeightPt = _bookService.CurrentPageHeight > 0 ? _bookService.CurrentPageHeight * PxToPt : 1008f;
                     var finalPageSize  = new PageSize(pageWidthPt, pageHeightPt);
 
                     byte[] pageBytes;
 
-                    // Render the base page
+                    // ---- 1) Render the base page ----
                     using (var ms = new MemoryStream())
                     {
                         using (var writer = new PdfWriter(ms))
                         using (var pdf = new PdfDocument(writer))
                         {
-                            // MAGIC: Setting 0,0 forces iText to use the exact dimensions of the HTML body/container.
-                            // This stops the auto-centering and scaling that caused the massive whitespace.
-                            pdf.SetDefaultPageSize(new PageSize(0, 0));
-                            HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
+                            // Set the page size to the exact book page size.
+                            pdf.SetDefaultPageSize(finalPageSize);
                             
-                            // If the resulting PDF somehow has 0 pages, force apply the desired size
-                            if (pdf.GetNumberOfPages() == 0)
-                            {
-                                pdf.AddNewPage(finalPageSize);
-                            }
-                            else
-                            {
-                                // Ensure the generated page matches our target PDF page size exactly
-                                for (int p = 1; p <= pdf.GetNumberOfPages(); p++)
-                                {
-                                    pdf.GetPage(p).SetMediaBox(new Rectangle(0, 0, pageWidthPt, pageHeightPt));
-                                }
-                            }
+                            // Convert HTML to PDF
+                            HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
                         }
                         pageBytes = ms.ToArray();
                     }
 
-                    // Overlay answer geometry (only when asked)
+                    // ---- 2) Overlay answer geometry (only when asked) ----
                     if (includeAnswers)
                     {
                         var overlays = ExtractAnswerPositions(html, pageHeightPt);
@@ -137,7 +125,7 @@ namespace BookViewer.Services
 
                 OnProgress?.Invoke(this, 100);
 
-                // Merge into a single document
+                // ---- 3) Merge into a single document ----
                 using (var writer = new PdfWriter(outputPath))
                 using (var mergedPdf = new PdfDocument(writer))
                 {
@@ -179,10 +167,11 @@ namespace BookViewer.Services
             var sb = new StringBuilder();
             sb.Append("<style id='pdf-override'>");
             
-            // 1. Strip body margins, padding, and flexbox centering
+            // 1. Strip body margins, padding, and flexbox centering completely.
             sb.Append("html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 100% !important; height: 100% !important; display: block !important; overflow: hidden !important; }");
             
-            // 2. Lock the container exactly to the top-left corner
+            // 2. Lock the wrapper and container EXACTLY to the top-left corner.
+            // We use fixed width/height on the wrapper to match the container.
             sb.Append(".page-wrapper { margin: 0 !important; padding: 0 !important; display: block !important; width: 100% !important; height: 100% !important; justify-content: flex-start !important; align-items: flex-start !important; }");
             sb.Append(".page-container { margin: 0 !important; padding: 0 !important; transform: none !important; box-shadow: none !important; display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; }");
             
@@ -429,8 +418,6 @@ namespace BookViewer.Services
 
                 float lineWidthUser = 1.5f / Math.Max(0.0001f, Math.Abs(sx));
                 canvas.SetLineWidth(lineWidthUser);
-                
-                // FIXED: Use the correct iText 8 constants for Line Cap and Join
                 canvas.SetLineCapStyle(PdfCanvasConstants.LineCapStyle.ROUND);
                 canvas.SetLineJoinStyle(PdfCanvasConstants.LineJoinStyle.ROUND);
 
