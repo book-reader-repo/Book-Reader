@@ -39,7 +39,7 @@ namespace BookViewer.Services
             bool includeStudentAnswers)
         {
             var tempDir = Path.Combine(Path.GetTempPath(), "BookViewerPdfExport");
-        
+
             try
             {
                 var totalPages = _bookService.PageFiles.Count;
@@ -48,38 +48,38 @@ namespace BookViewer.Services
                     OnError?.Invoke(this, "No pages to export");
                     return;
                 }
-        
+
                 if (Directory.Exists(tempDir))
                 {
                     try { Directory.Delete(tempDir, true); } catch { }
                 }
                 Directory.CreateDirectory(tempDir);
-        
-                const float pxToPt = 0.75f;
+
+                const float pxToPt = 1.0f;
                 var pdfStreams = new List<byte[]>();
-        
+
                 for (int i = 0; i < totalPages; i++)
                 {
                     OnProgress?.Invoke(this, (int)((i / (double)totalPages) * 100));
-        
+
                     var filePath = _bookService.PageFiles[i];
-        
+
                     string html = await _bookService.BuildPageHtmlForRenderAsync(
                         filePath, includeAnswers, includeTeacherNotes, includeStudentAnswers);
-        
+
                     var (htmlWidthPx, htmlHeightPx) = ExtractPageDimensions(html);
                     var pageSize = new PageSize(htmlWidthPx * pxToPt, htmlHeightPx * pxToPt);
-        
+
                     html = InjectPdfCss(html, htmlWidthPx, htmlHeightPx, pxToPt, includeTeacherNotes, includeStudentAnswers);
                     html = await ExtractBase64ImagesAsync(html, tempDir, i);
-        
+
                     var fontProvider = await BuildFontProviderAsync(html, tempDir);
                     var converterProperties = new ConverterProperties();
                     converterProperties.SetFontProvider(fontProvider);
                     converterProperties.SetCreateAcroForm(false);
-        
+
                     byte[] pageBytes;
-        
+
                     // 1. Generate the base HTML to PDF page
                     using (var ms = new MemoryStream())
                     {
@@ -91,7 +91,7 @@ namespace BookViewer.Services
                         }
                         pageBytes = ms.ToArray();
                     }
-        
+
                     // 2. If answers requested, overlay the SVG shapes safely using AppendMode
                     if (includeAnswers)
                     {
@@ -111,12 +111,12 @@ namespace BookViewer.Services
                             }
                         }
                     }
-        
+
                     pdfStreams.Add(pageBytes);
                 }
-        
+
                 OnProgress?.Invoke(this, 100);
-        
+
                 using (var writer = new PdfWriter(outputPath))
                 using (var mergedPdf = new PdfDocument(writer))
                 {
@@ -129,7 +129,7 @@ namespace BookViewer.Services
                         merger.Merge(sourcePdf, 1, sourcePdf.GetNumberOfPages());
                     }
                 }
-        
+
                 OnComplete?.Invoke(this, outputPath);
             }
             catch (Exception ex)
@@ -698,9 +698,11 @@ namespace BookViewer.Services
             var css = $@"
 <style>
     @page {{ size: {widthPt}pt {heightPt}pt; margin: 0 !important; }}
-    html, body {{ margin: 0 !important; padding: 0 !important; width: {widthPt}pt !important; height: {heightPt}pt !important; overflow: visible !important; background: #fff !important; }}
-    .page-container {{ position: relative !important; width: {widthPt}pt !important; height: {heightPt}pt !important; transform: scale(1) !important; transform-origin: top left !important; margin: 0 !important; }}
-    img {{ max-width: 100% !important; height: auto !important; }}
+    html, body {{ margin: 0 !important; padding: 0 !important; width: {widthPt}pt !important; height: {heightPt}pt !important; overflow: visible !important; background: #fff !important; display: block !important; }}
+    .page-wrapper {{ display: block !important; margin: 0 !important; padding: 0 !important; width: {widthPt}pt !important; height: {heightPt}pt !important; }}
+    .page-container {{ position: relative !important; width: {widthPt}pt !important; height: {heightPt}pt !important; transform: none !important; margin: 0 !important; box-shadow: none !important; overflow: visible !important; }}
+    #rez {{ position: relative !important; width: {widthPt}pt !important; height: {heightPt}pt !important; transform: none !important; }}
+    .bgcls, img.bgcls {{ position: absolute !important; left: 0 !important; top: 0 !important; width: {widthPt}pt !important; height: {heightPt}pt !important; max-width: none !important; }}
 
     /* HIDE INTERACTIVE BUTTONS AND SVGS FROM PDFHTML */
     .hideBtn, img.hideBtn, img.redbtn, img.hsgbtn, img.has2btn, svg.tbred {{ display: none !important; visibility: hidden !important; }}
