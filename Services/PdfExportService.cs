@@ -10,11 +10,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Path = System.IO.Path;
-using Color = iText.Kernel.Colors.Color;
 
 namespace BookViewer.Services
 {
@@ -26,9 +24,7 @@ namespace BookViewer.Services
         public event EventHandler<string>? OnComplete;
         public event EventHandler<string>? OnError;
 
-        private const float PxToPt = 0.75f; // 96dpi -> 72pt
-        private static readonly DeviceRgb BookRed = new DeviceRgb(228, 4, 119);
-        private static readonly DeviceRgb BookBlue = new DeviceRgb(0, 122, 255);
+        private string? _extractedFontPath;
 
         public PdfExportService(BookService bookService)
         {
@@ -58,7 +54,8 @@ namespace BookViewer.Services
                 }
                 Directory.CreateDirectory(tempDir);
 
-                var pdfStreams = new List<byte[]>(totalPages);
+                var pageSize = new PageSize(768f, 1008f);
+                var pdfStreams = new List<byte[]>();
 
                 for (int i = 0; i < totalPages; i++)
                 {
@@ -70,59 +67,44 @@ namespace BookViewer.Services
                         filePath, includeAnswers, includeTeacherNotes, includeStudentAnswers);
 
                     html = InjectPdfCss(html, includeTeacherNotes, includeStudentAnswers);
-                    html = NormalizeSvgHref(html);
                     html = await ExtractBase64ImagesAsync(html, tempDir, i);
-                    html = InlineSvgStyles(html);
 
                     var fontProvider = await BuildFontProviderAsync(html, tempDir);
-                    
-                    float pageWidthPt  = _bookService.CurrentPageWidth  > 0 ? _bookService.CurrentPageWidth  * PxToPt : 768f;
-                    float pageHeightPt = _bookService.CurrentPageHeight > 0 ? _bookService.CurrentPageHeight * PxToPt : 1008f;
-                    var finalPageSize  = new PageSize(pageWidthPt, pageHeightPt);
+                    var converterProperties = new ConverterProperties();
+                    converterProperties.SetFontProvider(fontProvider);
+                    converterProperties.SetCreateAcroForm(false);
 
                     byte[] pageBytes;
 
-                    // 1. Render the base page
+                    // 1. Generate the base HTML to PDF page
                     using (var ms = new MemoryStream())
                     {
                         using (var writer = new PdfWriter(ms))
                         using (var pdf = new PdfDocument(writer))
                         {
-                            var converterProperties = new ConverterProperties();
-                            converterProperties.SetFontProvider(fontProvider);
-                            converterProperties.SetCreateAcroForm(false);
-                            converterProperties.SetBaseUri(Path.GetDirectoryName(filePath));
-
-                            pdf.SetDefaultPageSize(finalPageSize);
+                            pdf.SetDefaultPageSize(pageSize);
                             HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
-
-                            // Force exact page dimensions to overwrite iText's auto-scaling and margins
-                            for (int p = 1; p <= pdf.GetNumberOfPages(); p++)
-                            {
-                                var page = pdf.GetPage(p);
-                                var box = new Rectangle(0, 0, pageWidthPt, pageHeightPt);
-                                page.SetMediaBox(box);
-                                page.SetCropBox(box);
-                            }
                         }
                         pageBytes = ms.ToArray();
                     }
 
-                    // 2. Overlay answer geometry
+                    // 2. If answers requested, overlay the SVG circles safely using AppendMode
                     if (includeAnswers)
                     {
-                        var overlays = ExtractAnswerPositions(html, pageHeightPt);
-                        if (overlays.Length > 0)
+                        var pageAnswers = ExtractAnswerPositions(html, pageSize.GetHeight());
+                        if (pageAnswers.Svgs.Count > 0)
                         {
-                            using var readMs  = new MemoryStream(pageBytes);
-                            using var writeMs = new MemoryStream();
-                            using (var reader = new PdfReader(readMs))
-                            using (var writer = new PdfWriter(writeMs))
-                            using (var pdf = new PdfDocument(reader, writer, new StampingProperties().UseAppendMode()))
+                            using (var readMs = new MemoryStream(pageBytes))
+                            using (var writeMs = new MemoryStream())
                             {
-                                DrawSvgOverlays(pdf, overlays);
+                                using (var reader = new PdfReader(readMs))
+                                using (var writer = new PdfWriter(writeMs))
+                                using (var pdf = new PdfDocument(reader, writer, new StampingProperties().UseAppendMode()))
+                                {
+                                    DrawSvgOverlays(pdf, pageAnswers.Svgs);
+                                }
+                                pageBytes = writeMs.ToArray();
                             }
-                            pageBytes = writeMs.ToArray();
                         }
                     }
 
@@ -131,7 +113,6 @@ namespace BookViewer.Services
 
                 OnProgress?.Invoke(this, 100);
 
-                // 3. Merge into a single document
                 using (var writer = new PdfWriter(outputPath))
                 using (var mergedPdf = new PdfDocument(writer))
                 {
@@ -153,646 +134,277 @@ namespace BookViewer.Services
             }
             finally
             {
-                try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
-            }
-        }
-
-        private static string NormalizeSvgHref(string html)
-        {
-            if (string.IsNullOrEmpty(html)) return html;
-            return Regex.Replace(html,
-                @"<image\b([^>]*?)\bxlink:href\s*=\s*([""'])([^""']+)\2([^>]*?)/>",
-                m => $"<image{m.Groups[1].Value} href={m.Groups[2].Value}{m.Groups[3].Value}{m.Groups[2].Value}{m.Groups[4].Value}/>",
-                RegexOptions.IgnoreCase);
-        }
-
-        private static string InlineSvgStyles(string html) => html;
-
-        private static string InjectPdfCss(string html, bool includeTeacherNotes, bool includeStudentAnswers)
-        {
-            var sb = new StringBuilder();
-            sb.Append("<style id='pdf-override'>");
-            
-            // Force the page to match exactly the book's dimensions, stripped of all margins
-            sb.Append("html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 100% !important; height: 100% !important; display: block !important; overflow: hidden !important; }");
-            sb.Append(".page-wrapper { margin: 0 !important; padding: 0 !important; display: block !important; width: 100% !important; height: 100% !important; justify-content: flex-start !important; align-items: flex-start !important; }");
-            sb.Append(".page-container { margin: 0 !important; padding: 0 !important; transform: none !important; box-shadow: none !important; display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; }");
-            
-            sb.Append("img.resbtn, .resbtn { display: none !important; }");
-            
-            sb.Append("pane.redAnswer .tbred { color: #E40477 !important; }");
-            if (!includeTeacherNotes)
-                sb.Append("hsg[redanswertype='teacherNotes'], hsg[redAnswerType='teacherNotes'] { display: none !important; }");
-            if (!includeStudentAnswers)
-                sb.Append("pane.redAnswer .tbred, pane.redAnswer svg.tbred { visibility: hidden !important; }");
-            sb.Append("</style>");
-
-            var idx = html.IndexOf("<head", StringComparison.OrdinalIgnoreCase);
-            if (idx >= 0)
-            {
-                var close = html.IndexOf('>', idx);
-                if (close >= 0) return html.Insert(close + 1, sb.ToString());
-            }
-            return sb + html;
-        }
-
-        private async Task<string> ExtractBase64ImagesAsync(string html, string tempDir, int pageIndex)
-        {
-            var regex = new Regex(
-                @"src\s*=\s*(?<q>[""'])(?<uri>data:image/(?<sub>[a-zA-Z0-9+\-\.]+);base64,(?<data>[^""']+))\k<q>",
-                RegexOptions.IgnoreCase);
-
-            var counter = 0;
-            var dir = Path.Combine(tempDir, $"p{pageIndex:D4}");
-            Directory.CreateDirectory(dir);
-
-            var matches = regex.Matches(html);
-            foreach (Match m in matches)
-            {
                 try
                 {
-                    var sub = m.Groups["sub"].Value.ToLowerInvariant();
-                    var ext = sub switch
-                    {
-                        "jpeg"    => ".jpg",
-                        "svg+xml" => ".svg",
-                        _         => "." + sub
-                    };
-                    var file = Path.Combine(dir, $"img_{counter++}{ext}");
-                    await File.WriteAllBytesAsync(file, Convert.FromBase64String(m.Groups["data"].Value));
-
-                    var replacement = $"src={m.Groups["q"].Value}file:///{file.Replace('\\', '/')}{m.Groups["q"].Value}";
-                    html = html.Replace(m.Value, replacement);
+                    if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
                 }
                 catch { }
             }
-
-            return html;
         }
 
-        private async Task<FontProvider> BuildFontProviderAsync(string html, string tempDir)
+        private class SvgOverlay
         {
-            var provider = new FontProvider();
-            provider.AddStandardPdfFonts();
-
-            try
-            {
-                var faceRegex = new Regex(@"@font-face\s*\{[^}]*\}",           RegexOptions.IgnoreCase);
-                var urlRegex  = new Regex(@"url\(\s*['""]?(?<u>[^'""\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
-
-                int i = 0;
-                foreach (Match face in faceRegex.Matches(html))
-                {
-                    var url = urlRegex.Match(face.Value);
-                    if (!url.Success) continue;
-
-                    var uri = url.Groups["u"].Value;
-
-                    if (uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var comma = uri.IndexOf(',');
-                        if (comma < 0) continue;
-                        var header = uri.Substring(0, comma);
-                        if (!header.Contains("base64", StringComparison.OrdinalIgnoreCase)) continue;
-                        var ext = header.Contains("woff2") ? ".woff2"
-                                : header.Contains("woff")  ? ".woff"
-                                : header.Contains("ttf")   ? ".ttf"
-                                : header.Contains("otf")   ? ".otf"
-                                : ".bin";
-                        try
-                        {
-                            var bytes = Convert.FromBase64String(uri.Substring(comma + 1));
-                            var f = Path.Combine(tempDir, $"font_{i++}{ext}");
-                            await File.WriteAllBytesAsync(f, bytes);
-                            provider.AddFont(f);
-                        }
-                        catch { }
-                    }
-                    else if (File.Exists(uri))
-                    {
-                        provider.AddFont(uri);
-                    }
-                }
-            }
-            catch { }
-
-            return provider;
-        }
-
-        private sealed class SvgElement
-        {
-            public string Type { get; set; } = "";
-            public Dictionary<string, string> Attributes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-            public string InnerText { get; set; } = "";
-        }
-
-        private sealed class AnswerPositions
-        {
+            public string PathD { get; set; } = "";
             public float X { get; set; }
             public float Y { get; set; }
             public float W { get; set; }
             public float H { get; set; }
-            public float ViewBoxX { get; set; }
-            public float ViewBoxY { get; set; }
-            public float ViewBoxW { get; set; }
-            public float ViewBoxH { get; set; }
-            public bool  HasViewBox { get; set; }
-            public List<SvgElement> Elements { get; } = new();
         }
 
-        private AnswerPositions[] ExtractAnswerPositions(string html, float pageHeight)
+        private class AnswerPositions
         {
-            var results = new List<AnswerPositions>();
-            if (string.IsNullOrEmpty(html)) return results.ToArray();
+            public List<SvgOverlay> Svgs { get; } = new();
+        }
 
+        private AnswerPositions ExtractAnswerPositions(string html, float pageHeight)
+        {
+            var result = new AnswerPositions();
+            
             var svgRegex = new Regex(
-                @"<svg\b(?<tag>[^>]*\bclass\s*=\s*[""'][^""']*\btbred\b[^""']*[""'][^>]*)>(?<content>[\s\S]*?)</svg>",
+                @"<svg\b(?<tag>[^>]*\bclass=[""'][^""']*\btbred\b[^""']*[""'][^>]*)>(?<content>[\s\S]*?)</svg>",
                 RegexOptions.IgnoreCase);
 
             foreach (Match sm in svgRegex.Matches(html))
             {
-                string tag     = sm.Groups["tag"].Value;
+                string tag = sm.Groups["tag"].Value;
                 string content = sm.Groups["content"].Value;
+                
+                var pathMatch = Regex.Match(content, @"<path\b[^>]*\bd=[""']([^""']+)[""']", RegexOptions.IgnoreCase);
+                if (!pathMatch.Success) continue;
+                string pathD = pathMatch.Groups[1].Value;
 
-                float leftPx = 0f, topPx = 0f, widthPx = 0f, heightPx = 0f;
-
-                var styleMatch = Regex.Match(tag,
-                    @"style\s*=\s*[""'][^""']*\bleft\s*:\s*([\d\.\-]+)px[^""']*\btop\s*:\s*([\d\.\-]+)px",
-                    RegexOptions.IgnoreCase);
+                float leftPx = 0f, topPx = 0f, widthPx = 82f, heightPx = 32f;
+                var styleMatch = Regex.Match(tag, @"style=[""'][^""']*left:\s*([\d\.]+)px[^""']*top:\s*([\d\.]+)px", RegexOptions.IgnoreCase);
+                var widthMatch = Regex.Match(tag, @"\bwidth=[""'](\d+)[""']", RegexOptions.IgnoreCase);
+                var heightMatch = Regex.Match(tag, @"\bheight=[""'](\d+)[""']", RegexOptions.IgnoreCase);
+                
                 if (styleMatch.Success)
                 {
-                    float.TryParse(styleMatch.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out leftPx);
-                    float.TryParse(styleMatch.Groups[2].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out topPx);
+                    if (float.TryParse(styleMatch.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out float parsedLeft)) leftPx = parsedLeft;
+                    if (float.TryParse(styleMatch.Groups[2].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out float parsedTop)) topPx = parsedTop;
                 }
+                if (widthMatch.Success && float.TryParse(widthMatch.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out float parsedWidth)) widthPx = parsedWidth;
+                if (heightMatch.Success && float.TryParse(heightMatch.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out float parsedHeight)) heightPx = parsedHeight;
 
-                var wm = Regex.Match(tag, @"\bwidth\s*=\s*[""']([\d\.]+)(?:px)?[""']",  RegexOptions.IgnoreCase);
-                var hm = Regex.Match(tag, @"\bheight\s*=\s*[""']([\d\.]+)(?:px)?[""']", RegexOptions.IgnoreCase);
-                if (wm.Success) float.TryParse(wm.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out widthPx);
-                if (hm.Success) float.TryParse(hm.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out heightPx);
+                float x = leftPx * 0.75f;
+                float y = pageHeight - ((topPx + heightPx) * 0.75f);
+                float w = widthPx * 0.75f;
+                float h = heightPx * 0.75f;
 
-                float vbX = 0f, vbY = 0f, vbW = 0f, vbH = 0f; bool hasVb = false;
-                var vbm = Regex.Match(tag,
-                    @"\bviewBox\s*=\s*[""']\s*([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s*[""']",
-                    RegexOptions.IgnoreCase);
-                if (vbm.Success)
-                {
-                    float.TryParse(vbm.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out vbX);
-                    float.TryParse(vbm.Groups[2].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out vbY);
-                    float.TryParse(vbm.Groups[3].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out vbW);
-                    float.TryParse(vbm.Groups[4].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out vbH);
-                    hasVb = vbW > 0f && vbH > 0f;
-                }
-
-                if (!hasVb)
-                {
-                    vbX = 0f; vbY = 0f;
-                    vbW = widthPx  > 0f ? widthPx  : 0f;
-                    vbH = heightPx > 0f ? heightPx : 0f;
-                }
-
-                if (widthPx  <= 0f) widthPx  = vbW > 0f ? vbW : 1024f;
-                if (heightPx <= 0f) heightPx = vbH > 0f ? vbH : 1344f;
-
-                var ap = new AnswerPositions
-                {
-                    X = leftPx   * PxToPt,
-                    Y = pageHeight - (topPx + heightPx) * PxToPt,
-                    W = widthPx  * PxToPt,
-                    H = heightPx * PxToPt,
-                    ViewBoxX  = vbX,
-                    ViewBoxY  = vbY,
-                    ViewBoxW  = vbW,
-                    ViewBoxH  = vbH,
-                    HasViewBox = hasVb
-                };
-
-                var elRegex = new Regex(
-                    @"<(?<type>path|circle|line|rect|ellipse|polyline|polygon)\b(?<attrs>[^>]*?)(?:/>|>(?<inner>[\s\S]*?)</\k<type>>)",
-                    RegexOptions.IgnoreCase);
-
-                var attrRegex = new Regex(
-                    @"(?<name>[:\w\-]+)\s*=\s*(?:[""'](?<val>[^""']*)[""']|(?<val>[^\s>]+))");
-
-                foreach (Match em in elRegex.Matches(content))
-                {
-                    var el = new SvgElement
-                    {
-                        Type      = em.Groups["type"].Value.ToLowerInvariant(),
-                        InnerText = em.Groups["inner"].Value
-                    };
-                    foreach (Match am in attrRegex.Matches(em.Groups["attrs"].Value))
-                        el.Attributes[am.Groups["name"].Value] = am.Groups["val"].Value;
-                    ap.Elements.Add(el);
-                }
-
-                if (ap.Elements.Count > 0) results.Add(ap);
+                result.Svgs.Add(new SvgOverlay { PathD = pathD, X = x, Y = y, W = w, H = h });
             }
 
-            return results.ToArray();
+            return result;
         }
 
-        private void DrawSvgOverlays(PdfDocument pdf, AnswerPositions[] groups)
+        private void DrawSvgOverlays(PdfDocument pdf, List<SvgOverlay> svgs)
         {
-            if (groups == null || groups.Length == 0) return;
             if (pdf.GetNumberOfPages() == 0) return;
+            var pdfPage = pdf.GetPage(1);
 
-            var page   = pdf.GetPage(1);
-            var canvas = new PdfCanvas(page.NewContentStreamAfter(), page.GetResources(), pdf);
+            PdfCanvas canvas = null;
+            var bookRed = new DeviceRgb(228, 4, 119);
 
-            foreach (var g in groups)
+            foreach (var shape in svgs)
             {
-                if (g.Elements.Count == 0) continue;
-                if (g.W <= 0f || g.H <= 0f) continue;
+                if (canvas == null)
+                {
+                    canvas = new PdfCanvas(pdfPage.NewContentStreamAfter(), pdfPage.GetResources(), pdf);
+                    canvas.SetStrokeColor(bookRed);
+                    canvas.SetLineWidth(1.0f);
+                }
 
-                canvas.SaveState();
-
-                float userW = g.HasViewBox ? g.ViewBoxW : g.W / PxToPt;
-                float userH = g.HasViewBox ? g.ViewBoxH : g.H / PxToPt;
-                if (userW <= 0f || userH <= 0f) { canvas.RestoreState(); continue; }
-
-                float sx =  g.W / userW;        
-                float sy = -g.H / userH;        
-                float tx =  g.X - g.ViewBoxX * sx;
-                float ty =  g.Y + g.H + g.ViewBoxY * (g.H / userH);
-
-                canvas.ConcatMatrix(sx, 0, 0, sy, tx, ty);
-
-                float lineWidthUser = 1.5f / Math.Max(0.0001f, Math.Abs(sx));
-                canvas.SetLineWidth(lineWidthUser);
-                canvas.SetLineCapStyle(PdfCanvasConstants.LineCapStyle.ROUND);
-                canvas.SetLineJoinStyle(PdfCanvasConstants.LineJoinStyle.ROUND);
-
-                foreach (var el in g.Elements)
-                    DrawSvgElement(canvas, el);
-
-                canvas.RestoreState();
+                DrawSvgPath(canvas, shape.PathD, shape.X, shape.Y, shape.H);
+                canvas.Stroke();
             }
+
+            canvas?.Release();
         }
 
-        private void DrawSvgElement(PdfCanvas canvas, SvgElement el)
+        private void DrawSvgPath(PdfCanvas canvas, string pathD, float baseX, float baseY, float height)
         {
-            bool hasFillAttr   = el.Attributes.TryGetValue("fill",   out var fillVal);
-            bool hasStrokeAttr = el.Attributes.TryGetValue("stroke", out var strokeVal);
-
-            bool doFill = hasFillAttr ? (fillVal != "none" && fillVal != "transparent") : true;
-            bool doStroke = hasStrokeAttr ? (strokeVal != "none" && strokeVal != "transparent") : false;
-
-            float fillAlpha = 1f, strokeAlpha = 1f;
-            if (TryFloat(el.Attributes, "fill-opacity",   out var fo)) fillAlpha   = Clamp01(fo);
-            if (TryFloat(el.Attributes, "stroke-opacity", out var so)) strokeAlpha = Clamp01(so);
-            if (TryFloat(el.Attributes, "opacity",        out var op))
+            try
             {
-                fillAlpha   *= Clamp01(op);
-                strokeAlpha *= Clamp01(op);
-            }
+                var matches = Regex.Matches(pathD, @"([a-zA-Z])|(-?\d*\.?\d+)");
+                float currentX = 0, currentY = 0;
+                float startX = 0, startY = 0;
+                bool hasPoint = false;
+                float pt = 0.75f;
 
-            Color fillColor   = ParseSvgColor(fillVal)   ?? BookRed;
-            Color strokeColor = ParseSvgColor(strokeVal) ?? BookRed;
-
-            if (TryFloat(el.Attributes, "stroke-width", out var sw) && sw > 0f)
-                canvas.SetLineWidth(sw);
-
-            var fillRgb   = BakeAlpha(fillColor,   fillAlpha);
-            var strokeRgb = BakeAlpha(strokeColor, strokeAlpha);
-
-            if (doFill)   canvas.SetFillColor(fillRgb);
-            if (doStroke) canvas.SetStrokeColor(strokeRgb);
-
-            switch (el.Type)
-            {
-                case "path":
-                    if (el.Attributes.TryGetValue("d", out var d))
-                        PaintPath(canvas, d, doFill, doStroke);
-                    break;
-
-                case "line":
-                    if (TryFloat(el.Attributes, "x1", out var x1) &&
-                        TryFloat(el.Attributes, "y1", out var y1) &&
-                        TryFloat(el.Attributes, "x2", out var x2) &&
-                        TryFloat(el.Attributes, "y2", out var y2))
+                for (int i = 0; i < matches.Count; i++)
+                {
+                    var token = matches[i].Value;
+                    if (char.IsLetter(token[0]))
                     {
-                        canvas.MoveTo(x1, y1);
-                        canvas.LineTo(x2, y2);
-                        canvas.Stroke();
-                    }
-                    break;
+                        char cmd = token[0];
+                        bool isRel = char.IsLower(cmd);
+                        char upperCmd = char.ToUpper(cmd);
 
-                case "circle":
-                    if (TryFloat(el.Attributes, "cx", out var cx) &&
-                        TryFloat(el.Attributes, "cy", out var cy) &&
-                        TryFloat(el.Attributes, "r",  out var r) && r > 0f)
-                    {
-                        canvas.Circle(cx, cy, r);
-                        if (doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                        else if (doFill)        canvas.Fill();
-                        else if (doStroke)      canvas.Stroke();
-                    }
-                    break;
-
-                case "ellipse":
-                    if (TryFloat(el.Attributes, "cx", out var ecx) &&
-                        TryFloat(el.Attributes, "cy", out var ecy) &&
-                        TryFloat(el.Attributes, "rx", out var rx) &&
-                        TryFloat(el.Attributes, "ry", out var ry) && rx > 0f && ry > 0f)
-                    {
-                        canvas.Ellipse(ecx - rx, ecy - ry, ecx + rx, ecy + ry);
-                        if (doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                        else if (doFill)        canvas.Fill();
-                        else if (doStroke)      canvas.Stroke();
-                    }
-                    break;
-
-                case "rect":
-                    if (TryFloat(el.Attributes, "x",      out var rx0) &&
-                        TryFloat(el.Attributes, "y",      out var ry0) &&
-                        TryFloat(el.Attributes, "width",  out var rw)  &&
-                        TryFloat(el.Attributes, "height", out var rh) && rw > 0f && rh > 0f)
-                    {
-                        canvas.Rectangle(rx0, ry0, rw, rh);
-                        if (doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                        else if (doFill)        canvas.Fill();
-                        else if (doStroke)      canvas.Stroke();
-                    }
-                    break;
-
-                case "polyline":
-                case "polygon":
-                    if (el.Attributes.TryGetValue("points", out var pts))
-                    {
-                        var nums = Regex.Matches(pts, @"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?");
-                        var vals = new List<float>();
-                        foreach (Match m in nums)
-                            if (float.TryParse(m.Value, NumberStyles.Any, CultureInfo.InvariantCulture, out var v))
-                                vals.Add(v);
-                        if (vals.Count >= 4)
+                        if (upperCmd == 'Z')
                         {
-                            canvas.MoveTo(vals[0], vals[1]);
-                            for (int k = 2; k + 1 < vals.Count; k += 2)
-                                canvas.LineTo(vals[k], vals[k + 1]);
-                            if (el.Type == "polygon") canvas.ClosePath();
+                            canvas.ClosePath();
+                            currentX = startX; currentY = startY;
+                            continue;
+                        }
 
-                            if (el.Type == "polygon" && doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                            else if (el.Type == "polygon" && doFill)        canvas.Fill();
-                            else if (doStroke)                              canvas.Stroke();
-                            else if (el.Type == "polygon")                  canvas.Fill();
+                        while (i + 1 < matches.Count && !char.IsLetter(matches[i + 1].Value[0]))
+                        {
+                            if (!TryParseFloat(matches[++i].Value, out float p1)) continue;
+                            if (i + 1 >= matches.Count || char.IsLetter(matches[i + 1].Value[0])) break;
+                            if (!TryParseFloat(matches[++i].Value, out float p2)) continue;
+
+                            if (upperCmd == 'M')
+                            {
+                                if (!hasPoint) { startX = p1; startY = p2; hasPoint = true; }
+                                if (!isRel) { currentX = p1; currentY = p2; }
+                                else { currentX += p1; currentY += p2; }
+                                
+                                canvas.MoveTo(baseX + currentX * pt, baseY + height - (currentY * pt));
+                                upperCmd = 'L'; 
+                            }
+                            else if (upperCmd == 'L')
+                            {
+                                if (!isRel) { currentX = p1; currentY = p2; }
+                                else { currentX += p1; currentY += p2; }
+                                canvas.LineTo(baseX + currentX * pt, baseY + height - (currentY * pt));
+                            }
+                            else if (upperCmd == 'C')
+                            {
+                                if (i + 3 >= matches.Count) break;
+                                if (!TryParseFloat(matches[++i].Value, out float p3)) continue;
+                                if (!TryParseFloat(matches[++i].Value, out float p4)) continue;
+                                if (!TryParseFloat(matches[++i].Value, out float p5)) continue;
+                                if (!TryParseFloat(matches[++i].Value, out float p6)) continue;
+                                
+                                float x1 = p1, y1 = p2, x2 = p3, y2 = p4, x3 = p5, y3 = p6;
+                                if (isRel)
+                                {
+                                    x1 += currentX; y1 += currentY;
+                                    x2 += currentX; y2 += currentY;
+                                    x3 += currentX; y3 += currentY;
+                                }
+                                
+                                canvas.CurveTo(
+                                    baseX + x1 * pt, baseY + height - (y1 * pt),
+                                    baseX + x2 * pt, baseY + height - (y2 * pt),
+                                    baseX + x3 * pt, baseY + height - (y3 * pt)
+                                );
+                                currentX = x3; currentY = y3;
+                            }
+                            
+                            if (i + 1 >= matches.Count || char.IsLetter(matches[i + 1].Value[0])) break;
                         }
                     }
-                    break;
-            }
-        }
-
-        private static readonly Regex PathTokenRegex = new Regex(
-            @"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?",
-            RegexOptions.Compiled);
-
-        private void PaintPath(PdfCanvas canvas, string d, bool fill, bool stroke)
-        {
-            if (string.IsNullOrWhiteSpace(d)) return;
-
-            var tokens = new List<string>();
-            foreach (Match m in PathTokenRegex.Matches(d)) tokens.Add(m.Value);
-            if (tokens.Count == 0) return;
-
-            int i = 0;
-            float curX = 0f, curY = 0f;
-            float subX = 0f, subY = 0f;
-            float lastCtrlX = 0f, lastCtrlY = 0f;
-            char prevCmd = '\0';
-            char cmd = 'M';
-
-            float NextNum()
-            {
-                if (i >= tokens.Count) return 0f;
-                var t = tokens[i++];
-                return float.TryParse(t, NumberStyles.Any, CultureInfo.InvariantCulture, out var v) ? v : 0f;
-            }
-
-            while (i < tokens.Count)
-            {
-                if (char.IsLetter(tokens[i][0]))
-                {
-                    cmd = tokens[i][0];
-                    i++;
-                    if (cmd == 'Z' || cmd == 'z')
-                    {
-                        canvas.ClosePath();
-                        curX = subX; curY = subY;
-                        prevCmd = cmd;
-                        continue;
-                    }
-                }
-                else
-                {
-                    if      (prevCmd == 'M') cmd = 'L';
-                    else if (prevCmd == 'm') cmd = 'l';
-                    else                     cmd = prevCmd;
-                }
-
-                switch (cmd)
-                {
-                    case 'M': { float x = NextNum(), y = NextNum(); canvas.MoveTo(x, y); curX = subX = x; curY = subY = y; prevCmd = 'M'; break; }
-                    case 'm': { float dx = NextNum(), dy = NextNum(); curX += dx; curY += dy; canvas.MoveTo(curX, curY); subX = curX; subY = curY; prevCmd = 'm'; break; }
-                    case 'L': { float x = NextNum(), y = NextNum(); canvas.LineTo(x, y); curX = x; curY = y; prevCmd = 'L'; break; }
-                    case 'l': { float dx = NextNum(), dy = NextNum(); curX += dx; curY += dy; canvas.LineTo(curX, curY); prevCmd = 'l'; break; }
-                    case 'H': { float x = NextNum(); canvas.LineTo(x, curY); curX = x; prevCmd = 'H'; break; }
-                    case 'h': { float dx = NextNum(); curX += dx; canvas.LineTo(curX, curY); prevCmd = 'h'; break; }
-                    case 'V': { float y = NextNum(); canvas.LineTo(curX, y); curY = y; prevCmd = 'V'; break; }
-                    case 'v': { float dy = NextNum(); curY += dy; canvas.LineTo(curX, curY); prevCmd = 'v'; break; }
-                    case 'C':
-                    {
-                        float x1 = NextNum(), y1 = NextNum();
-                        float x2 = NextNum(), y2 = NextNum();
-                        float x  = NextNum(), y  = NextNum();
-                        canvas.CurveTo(x1, y1, x2, y2, x, y);
-                        lastCtrlX = x2; lastCtrlY = y2; curX = x; curY = y; prevCmd = 'C';
-                        break;
-                    }
-                    case 'c':
-                    {
-                        float dx1 = NextNum(), dy1 = NextNum();
-                        float dx2 = NextNum(), dy2 = NextNum();
-                        float dx  = NextNum(), dy  = NextNum();
-                        float x1 = curX + dx1, y1 = curY + dy1;
-                        float x2 = curX + dx2, y2 = curY + dy2;
-                        float x  = curX + dx,  y  = curY + dy;
-                        canvas.CurveTo(x1, y1, x2, y2, x, y);
-                        lastCtrlX = x2; lastCtrlY = y2; curX = x; curY = y; prevCmd = 'c';
-                        break;
-                    }
-                    case 'S':
-                    {
-                        float x2 = NextNum(), y2 = NextNum();
-                        float x  = NextNum(), y  = NextNum();
-                        float x1 = curX, y1 = curY;
-                        if (prevCmd == 'C' || prevCmd == 'S' || prevCmd == 'c' || prevCmd == 's') { x1 = 2 * curX - lastCtrlX; y1 = 2 * curY - lastCtrlY; }
-                        canvas.CurveTo(x1, y1, x2, y2, x, y);
-                        lastCtrlX = x2; lastCtrlY = y2; curX = x; curY = y; prevCmd = 'S';
-                        break;
-                    }
-                    case 's':
-                    {
-                        float dx2 = NextNum(), dy2 = NextNum();
-                        float dx  = NextNum(), dy  = NextNum();
-                        float x2 = curX + dx2, y2 = curY + dy2;
-                        float x  = curX + dx,  y  = curY + dy;
-                        float x1 = curX, y1 = curY;
-                        if (prevCmd == 'C' || prevCmd == 'S' || prevCmd == 'c' || prevCmd == 's') { x1 = 2 * curX - lastCtrlX; y1 = 2 * curY - lastCtrlY; }
-                        canvas.CurveTo(x1, y1, x2, y2, x, y);
-                        lastCtrlX = x2; lastCtrlY = y2; curX = x; curY = y; prevCmd = 's';
-                        break;
-                    }
-                    case 'Q':
-                    {
-                        float qx = NextNum(), qy = NextNum();
-                        float x  = NextNum(), y  = NextNum();
-                        EmitQuadratic(canvas, curX, curY, qx, qy, x, y);
-                        lastCtrlX = qx; lastCtrlY = qy; curX = x; curY = y; prevCmd = 'Q';
-                        break;
-                    }
-                    case 'q':
-                    {
-                        float dqx = NextNum(), dqy = NextNum();
-                        float dx  = NextNum(), dy  = NextNum();
-                        float qx = curX + dqx, qy = curY + dqy;
-                        float x  = curX + dx,  y  = curY + dy;
-                        EmitQuadratic(canvas, curX, curY, qx, qy, x, y);
-                        lastCtrlX = qx; lastCtrlY = qy; curX = x; curY = y; prevCmd = 'q';
-                        break;
-                    }
-                    case 'T':
-                    {
-                        float x = NextNum(), y = NextNum();
-                        float qx = 2 * curX - lastCtrlX; float qy = 2 * curY - lastCtrlY;
-                        EmitQuadratic(canvas, curX, curY, qx, qy, x, y);
-                        lastCtrlX = qx; lastCtrlY = qy; curX = x; curY = y; prevCmd = 'T';
-                        break;
-                    }
-                    case 't':
-                    {
-                        float dx = NextNum(), dy = NextNum();
-                        float x = curX + dx, y = curY + dy;
-                        float qx = 2 * curX - lastCtrlX; float qy = 2 * curY - lastCtrlY;
-                        EmitQuadratic(canvas, curX, curY, qx, qy, x, y);
-                        lastCtrlX = qx; lastCtrlY = qy; curX = x; curY = y; prevCmd = 't';
-                        break;
-                    }
-                    case 'A':
-                    case 'a':
-                    {
-                        float rx  = NextNum(), ry  = NextNum();
-                        float phi = NextNum();
-                        bool largeArc = NextNum() != 0f; bool sweep = NextNum() != 0f;
-                        float x, y;
-                        if (cmd == 'A') { x = NextNum(); y = NextNum(); } else { x = curX + NextNum(); y = curY + NextNum(); }
-                        ApproximateArc(canvas, curX, curY, rx, ry, phi, largeArc, sweep, x, y);
-                        curX = x; curY = y; prevCmd = cmd;
-                        break;
-                    }
-                    default: i++; break;
                 }
             }
-
-            if (fill && stroke) { canvas.Fill(); canvas.Stroke(); }
-            else if (fill) canvas.Fill();
-            else if (stroke) canvas.Stroke();
+            catch { }
         }
 
-        private static void EmitQuadratic(PdfCanvas canvas, float x0, float y0, float qx, float qy, float x, float y)
+        private bool TryParseFloat(string s, out float result)
         {
-            float cx1 = x0 + 2f / 3f * (qx - x0);
-            float cy1 = y0 + 2f / 3f * (qy - y0);
-            float cx2 = x  + 2f / 3f * (qx - x);
-            float cy2 = y  + 2f / 3f * (qy - y);
-            canvas.CurveTo(cx1, cy1, cx2, cy2, x, y);
+            return float.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out result);
         }
 
-        private static void ApproximateArc(PdfCanvas canvas, float x0, float y0, float rx, float ry, float phiDeg, bool largeArc, bool sweep, float x1, float y1)
+        private async Task<FontProvider> BuildFontProviderAsync(string html, string tempDir)
         {
-            if (rx <= 0f || ry <= 0f) { canvas.LineTo(x1, y1); return; }
-            double phi = phiDeg * Math.PI / 180.0;
-            double cosPhi = Math.Cos(phi), sinPhi = Math.Sin(phi);
-            double dx = (x0 - x1) / 2.0; double dy = (y0 - y1) / 2.0;
-            double x1p =  cosPhi * dx + sinPhi * dy; double y1p = -sinPhi * dx + cosPhi * dy;
-            double rx2 = rx * rx, ry2 = ry * ry; double x1p2 = x1p * x1p, y1p2 = y1p * y1p;
-            double lambda = x1p2 / rx2 + y1p2 / ry2;
-            if (lambda > 1.0)
+            var provider = new DefaultFontProvider(false, false, false);
+            bool anyRegistered = false;
+
+            foreach (Match fontFace in Regex.Matches(html, @"@font-face\s*\{[^}]*\}", RegexOptions.IgnoreCase))
             {
-                double s = Math.Sqrt(lambda);
-                rx = (float)(rx * s); ry = (float)(ry * s); rx2 = rx * rx; ry2 = ry * ry;
+                var base64Match = Regex.Match(fontFace.Value, @"base64,([^""']+)\)", RegexOptions.IgnoreCase);
+                if (!base64Match.Success) continue;
+
+                try
+                {
+                    var fontBytes = Convert.FromBase64String(base64Match.Groups[1].Value);
+
+                    if (_extractedFontPath == null || !File.Exists(_extractedFontPath))
+                    {
+                        _extractedFontPath = Path.Combine(tempDir, "book_font.ttf");
+                        await File.WriteAllBytesAsync(_extractedFontPath, fontBytes);
+                    }
+
+                    provider.AddFont(_extractedFontPath);
+                    anyRegistered = true;
+                }
+                catch { }
+
+                if (anyRegistered) break;
             }
-            double sign = largeArc == sweep ? -1.0 : 1.0;
-            double num = rx2 * ry2 - rx2 * y1p2 - ry2 * x1p2;
-            double den = rx2 * y1p2 + ry2 * x1p2;
-            double coef = den == 0 ? 0 : sign * Math.Sqrt(Math.Max(0.0, num / den));
-            double cxp =  coef * (rx * y1p / ry); double cyp = -coef * (ry * x1p / rx);
-            double cx = cosPhi * cxp - sinPhi * cyp + (x0 + x1) / 2.0;
-            double cy = sinPhi * cxp + cosPhi * cyp + (y0 + y1) / 2.0;
-            double theta1 = Math.Atan2((y1p - cyp) / ry, (x1p - cxp) / rx);
-            double theta2 = Math.Atan2((-y1p - cyp) / ry, (-x1p - cxp) / rx);
-            double dTheta = theta2 - theta1;
-            if (!sweep && dTheta > 0) dTheta -= 2 * Math.PI; else if (sweep && dTheta < 0) dTheta += 2 * Math.PI;
-            int steps = Math.Max(8, (int)(Math.Abs(dTheta) / (Math.PI / 12.0)));
-            for (int k = 1; k <= steps; k++)
+
+            if (!anyRegistered)
             {
-                double t  = theta1 + dTheta * k / steps;
-                double ex = cx + rx * Math.Cos(t) * cosPhi - ry * Math.Sin(t) * sinPhi;
-                double ey = cy + rx * Math.Cos(t) * sinPhi + ry * Math.Sin(t) * cosPhi;
-                canvas.LineTo((float)ex, (float)ey);
+                provider = new DefaultFontProvider(true, true, true);
             }
+
+            return provider;
         }
 
-        private static bool TryFloat(Dictionary<string, string> attrs, string key, out float value)
+        private string InjectPdfCss(string html, bool includeTeacherNotes, bool includeStudentAnswers)
         {
-            value = 0f;
-            if (!attrs.TryGetValue(key, out var s) || string.IsNullOrWhiteSpace(s)) return false;
-            s = Regex.Replace(s.Trim(), @"[a-zA-Z%]+$", "");
-            return float.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out value);
+            var css = @"
+<style>
+    @page { size: 768pt 1008pt; margin: 0 !important; }
+    html, body { margin: 0 !important; padding: 0 !important; width: 768pt !important; height: 1008pt !important; overflow: visible !important; background: #fff !important; }
+    .page-container { position: relative !important; width: 768pt !important; height: 1008pt !important; transform: scale(1) !important; transform-origin: top left !important; margin: 0 !important; }
+    img { max-width: 100% !important; height: auto !important; }
+
+    /* HIDE INTERACTIVE BUTTONS AND SVGS FROM PDFHTML */
+    .hideBtn, img.hideBtn, img.redbtn, img.hsgbtn, img.has2btn, svg.tbred { display: none !important; visibility: hidden !important; }
+";
+
+            if (includeStudentAnswers || includeTeacherNotes)
+            {
+                css += @"
+    pane.redAnswer { display: block !important; visibility: visible !important; }
+";
+            }
+
+            if (includeStudentAnswers)
+            {
+                css += @"
+    div.tbred { display: block !important; visibility: visible !important; color: #E40477 !important; }
+";
+            }
+
+            if (includeTeacherNotes)
+            {
+                css += @"
+    div.tbnote { display: block !important; visibility: visible !important; color: #E40477 !important; }
+";
+            }
+
+            css += "</style>";
+
+            if (html.Contains("<head>"))
+                return html.Replace("<head>", "<head>" + css);
+            return css + html;
         }
 
-        private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
-
-        private static DeviceRgb BakeAlpha(Color color, float alpha)
+        private async Task<string> ExtractBase64ImagesAsync(string html, string tempDir, int pageIndex)
         {
-            if (alpha >= 0.999f) return color as DeviceRgb ?? BookRed;
-            if (alpha <= 0.001f) return new DeviceRgb(255, 255, 255);
-            var rgb = color as DeviceRgb;
-            if (rgb == null) return BookRed;
-            float[] ch = rgb.GetColorValue();
-            if (ch == null || ch.Length < 3) return BookRed;
-            int outR = (int)Math.Round(alpha * ch[0] + (1f - alpha) * 255f);
-            int outG = (int)Math.Round(alpha * ch[1] + (1f - alpha) * 255f);
-            int outB = (int)Math.Round(alpha * ch[2] + (1f - alpha) * 255f);
-            return new DeviceRgb(Math.Clamp(outR, 0, 255), Math.Clamp(outG, 0, 255), Math.Clamp(outB, 0, 255));
-        }
+            var matches = Regex.Matches(html,
+                @"src=""(data:image/([^;]+);base64,([^""]+))""",
+                RegexOptions.IgnoreCase);
 
-        private static Color? ParseSvgColor(string? raw)
-        {
-            if (string.IsNullOrWhiteSpace(raw)) return null;
-            raw = raw.Trim();
-            if (raw.Equals("none", StringComparison.OrdinalIgnoreCase) || raw.Equals("transparent", StringComparison.OrdinalIgnoreCase)) return null;
-            if (raw.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return BookRed;
+            foreach (Match match in matches)
+            {
+                var dataUri = match.Groups[1].Value;
+                var ext = match.Groups[2].Value;
+                var base64 = match.Groups[3].Value;
 
-            if (raw.StartsWith("#"))
-            {
-                var hex = raw.Substring(1);
-                if (hex.Length == 3) hex = $"{hex[0]}{hex[0]}{hex[1]}{hex[1]}{hex[2]}{hex[2]}";
-                if (hex.Length == 6 && int.TryParse(hex.Substring(0, 2), NumberStyles.HexNumber, null, out var r) && int.TryParse(hex.Substring(2, 2), NumberStyles.HexNumber, null, out var g) && int.TryParse(hex.Substring(4, 2), NumberStyles.HexNumber, null, out var b))
-                    return new DeviceRgb(r, g, b);
-                return null;
+                var fileName = $"img_{pageIndex}_{Guid.NewGuid():N}.{ext}";
+                var filePath = Path.Combine(tempDir, fileName);
+
+                try
+                {
+                    await File.WriteAllBytesAsync(filePath, Convert.FromBase64String(base64));
+                    html = html.Replace(dataUri, filePath.Replace('\\', '/'));
+                }
+                catch { }
             }
-            if (raw.StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
-            {
-                var m = Regex.Match(raw, @"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", RegexOptions.IgnoreCase);
-                if (m.Success) return new DeviceRgb(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
-            }
-            return raw.ToLowerInvariant() switch
-            {
-                "black" => new DeviceRgb(0, 0, 0), "white" => new DeviceRgb(255, 255, 255),
-                "red" => new DeviceRgb(255, 0, 0), "green" => new DeviceRgb(0, 128, 0),
-                "blue" => new DeviceRgb(0, 0, 255), "yellow" => new DeviceRgb(255, 255, 0),
-                "orange" => new DeviceRgb(255, 165, 0), "purple" => new DeviceRgb(128, 0, 128),
-                "gray" => new DeviceRgb(128, 128, 128), _ => null
-            };
+            return html;
         }
     }
 }
