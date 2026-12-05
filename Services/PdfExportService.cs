@@ -453,8 +453,8 @@ namespace BookViewer.Services
 
                 float lineWidthUser = 1.5f / Math.Max(0.0001f, Math.Abs(sx));
                 canvas.SetLineWidth(lineWidthUser);
-                canvas.SetLineCapStyle(PdfCanvas.LINE_CAP_STYLE_ROUND);
-                canvas.SetLineJoinStyle(PdfCanvas.LINE_JOIN_STYLE_ROUND);
+                canvas.SetLineCapStyle(PdfCanvasConstants.LineCapStyle.ROUND);
+                canvas.SetLineJoinStyle(PdfCanvasConstants.LineJoinStyle.ROUND);
 
                 foreach (var el in g.Elements)
                     DrawSvgElement(canvas, el);
