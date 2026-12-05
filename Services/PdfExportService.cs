@@ -54,7 +54,10 @@ namespace BookViewer.Services
                 }
                 Directory.CreateDirectory(tempDir);
 
-                var pageSize = new PageSize(768f, 1008f);
+                
+                var (htmlWidthPx, htmlHeightPx) = ExtractPageDimensions(html);
+                const float pxToPt = 0.75f;
+                var pageSize = new PageSize(htmlWidthPx * pxToPt, htmlHeightPx * pxToPt);
                 var pdfStreams = new List<byte[]>();
 
                 for (int i = 0; i < totalPages; i++)
@@ -294,6 +297,27 @@ namespace BookViewer.Services
             }
         }
 
+        private (float widthPx, float heightPx) ExtractPageDimensions(string html)
+        {
+            float widthPx = 1024f;
+            float heightPx = 1344f;
+        
+            var rezMatch = Regex.Match(
+                html,
+                @"id\s*=\s*[""']rez[""'][^>]*style\s*=\s*[""'][^""']*width\s*:\s*(\d+)px[^""']*height\s*:\s*(\d+)px",
+                RegexOptions.IgnoreCase);
+        
+            if (rezMatch.Success)
+            {
+                if (float.TryParse(rezMatch.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out float w) && w > 0)
+                    widthPx = w;
+                if (float.TryParse(rezMatch.Groups[2].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out float h) && h > 0)
+                    heightPx = h;
+            }
+        
+            return (widthPx, heightPx);
+        }
+        
         private static IEnumerable<(float c1x, float c1y, float c2x, float c2y, float x, float y)> ArcToCubics(float x1, float y1, float rx, float ry, float phiDeg, bool largeArc, bool sweep, float x2, float y2)
         {
             if (Math.Abs(x1 - x2) < 1e-5f && Math.Abs(y1 - y2) < 1e-5f) yield break;
