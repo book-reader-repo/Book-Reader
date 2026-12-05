@@ -186,10 +186,10 @@ namespace BookViewer.Services
                 if (widthAttr.Success && TryParseFloat(widthAttr.Groups[1].Value, out float parsedWidth)) widthPx = parsedWidth;
                 if (heightAttr.Success && TryParseFloat(heightAttr.Groups[1].Value, out float parsedHeight)) heightPx = parsedHeight;
         
-                float x = leftPx * 0.75f;
-                float y = pageHeight - ((topPx + heightPx) * 0.75f);
-                float w = widthPx * 0.75f;
-                float h = heightPx * 0.75f;
+                float x = leftPx * pxToPt;
+                float y = pageHeight - ((topPx + heightPx) * pxToPt);
+                float w = widthPx * pxToPt;
+                float h = heightPx * pxToPt;
         
                 float vbWidth = widthPx > 0 ? widthPx : 1f;
                 float vbHeight = heightPx > 0 ? heightPx : 1f;
