@@ -61,7 +61,6 @@ namespace BookViewer.Services
                 }
                 Directory.CreateDirectory(tempDir);
 
-                // Match the on-screen page aspect ratio (1024x1344 -> 768x1008 pt)
                 var pageSize = new PageSize(768f, 1008f);
                 var pdfStreams = new List<byte[]>(totalPages);
 
@@ -204,8 +203,6 @@ namespace BookViewer.Services
 
         private async Task<string> ExtractBase64ImagesAsync(string html, string tempDir, int pageIndex)
         {
-            // Turn inline data:image/... URIs into temp files so the PDF engine
-            // doesn't have to parse giant base64 strings inline (saves memory).
             var regex = new Regex(
                 @"src\s*=\s*(?<q>[""'])(?<uri>data:image/(?<sub>[a-zA-Z0-9+\-\.]+);base64,(?<data>[^""']+))\k<q>",
                 RegexOptions.IgnoreCase);
@@ -289,17 +286,11 @@ namespace BookViewer.Services
             }
             catch { }
 
-            // Built-in fallbacks that cover English / CJK
-            foreach (var family in new[]
-            {
-                "Arial", "Helvetica", "Times-Roman", "Courier",
-                "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC",
-                "SimSun", "SimHei"
-            })
-            {
-                try { provider.AddFontFamily(family); } catch { }
-            }
-
+            // FontProvider.AddStandardPdfFonts() already registered the 14 base
+            // PDF fonts. Custom fonts the book actually uses were added above
+            // from the @font-face data URIs. iText 8's FontProvider has no
+            // AddFontFamily API, so we stop here and let pdfHTML fall back to
+            // system fonts for any remaining @font-face families.
             return provider;
         }
 
@@ -316,12 +307,10 @@ namespace BookViewer.Services
 
         private sealed class AnswerPositions
         {
-            // Group bounds in PDF points (origin bottom-left).
             public float X { get; set; }
             public float Y { get; set; }
             public float W { get; set; }
             public float H { get; set; }
-            // viewBox (in SVG user units) if present.
             public float ViewBoxX { get; set; }
             public float ViewBoxY { get; set; }
             public float ViewBoxW { get; set; }
@@ -344,7 +333,6 @@ namespace BookViewer.Services
                 string tag     = sm.Groups["tag"].Value;
                 string content = sm.Groups["content"].Value;
 
-                // ---- group box ----
                 float leftPx = 0f, topPx = 0f, widthPx = 0f, heightPx = 0f;
 
                 var styleMatch = Regex.Match(tag,
@@ -372,7 +360,6 @@ namespace BookViewer.Services
                     if (m.Success) float.TryParse(m.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out heightPx);
                 }
 
-                // viewBox — overrides width/height for user-unit -> viewport mapping.
                 float vbX = 0f, vbY = 0f, vbW = 0f, vbH = 0f; bool hasVb = false;
                 var vbm = Regex.Match(tag,
                     @"\bviewBox\s*=\s*[""']\s*([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s*[""']",
@@ -409,7 +396,6 @@ namespace BookViewer.Services
                     HasViewBox = hasVb
                 };
 
-                // ---- inner shapes ----
                 var elRegex = new Regex(
                     @"<(?<type>path|circle|line|rect|ellipse|polyline|polygon)\b(?<attrs>[^>]*?)(?:/>|>(?<inner>[\s\S]*?)</\k<type>>)",
                     RegexOptions.IgnoreCase);
@@ -463,13 +449,12 @@ namespace BookViewer.Services
                 float tx =  g.X - g.ViewBoxX * sx;
                 float ty =  g.Y + g.H + g.ViewBoxY * (g.H / userH);
 
-                // ConcatMatrix(a, b, c, d, e, f): (x, y) -> (a*x + c*y + e, b*x + d*y + f)
                 canvas.ConcatMatrix(sx, 0, 0, sy, tx, ty);
 
                 float lineWidthUser = 1.5f / Math.Max(0.0001f, Math.Abs(sx));
                 canvas.SetLineWidth(lineWidthUser);
-                canvas.SetLineCap(PdfCanvas.LINE_CAP_ROUND);
-                canvas.SetLineJoin(PdfCanvas.LINE_JOIN_ROUND);
+                canvas.SetLineCapStyle(PdfCanvas.LINE_CAP_STYLE_ROUND);
+                canvas.SetLineJoinStyle(PdfCanvas.LINE_JOIN_STYLE_ROUND);
 
                 foreach (var el in g.Elements)
                     DrawSvgElement(canvas, el);
@@ -485,10 +470,10 @@ namespace BookViewer.Services
 
             bool doFill = hasFillAttr
                 ? (fillVal != "none" && fillVal != "transparent")
-                : true;                                     // default fill = black
+                : true;
             bool doStroke = hasStrokeAttr
                 ? (strokeVal != "none" && strokeVal != "transparent")
-                : false;                                    // default stroke = none
+                : false;
 
             float fillAlpha = 1f, strokeAlpha = 1f;
             if (TryFloat(el.Attributes, "fill-opacity",   out var fo)) fillAlpha   = Clamp01(fo);
@@ -505,7 +490,6 @@ namespace BookViewer.Services
             if (TryFloat(el.Attributes, "stroke-width", out var sw) && sw > 0f)
                 canvas.SetLineWidth(sw);
 
-            // ---- Resolve final RGB (bake opacity over white paper) ----
             var fillRgb   = BakeAlpha(fillColor,   fillAlpha);
             var strokeRgb = BakeAlpha(strokeColor, strokeAlpha);
 
@@ -594,7 +578,6 @@ namespace BookViewer.Services
                     break;
 
                 case "text":
-                    // Optional: draw text overlay.
                     break;
             }
         }
