@@ -13,7 +13,8 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Path = System.IO.Path;
+using Path  = System.IO.Path;
+using Color = iText.Kernel.Colors.Color;
 
 namespace BookViewer.Services
 {
@@ -21,7 +22,7 @@ namespace BookViewer.Services
     {
         private readonly BookService _bookService;
 
-        public event EventHandler<int>? OnProgress;
+        public event EventHandler<int>?    OnProgress;
         public event EventHandler<string>? OnComplete;
         public event EventHandler<string>? OnError;
 
@@ -151,8 +152,9 @@ namespace BookViewer.Services
         // =====================================================================
 
         /// <summary>
-        /// Ensures SVG <image> elements use `href` instead of `xlink:href`,
-        /// because iText 8's SvgConverter reads `href` only.
+        /// Ensures SVG <c>image</c> elements use <c>href</c> instead of
+        /// <c>xlink:href</c>, because iText 8's SvgConverter reads
+        /// <c>href</c> only.
         /// </summary>
         private static string NormalizeSvgHref(string html)
         {
@@ -165,13 +167,13 @@ namespace BookViewer.Services
 
         /// <summary>
         /// Placeholder kept from the original file. Extend if you need to
-        /// promote certain inline <style> rules into attributes for
+        /// promote certain inline <c>style</c> rules into attributes for
         /// pdfHTML's SVG renderer.
         /// </summary>
         private static string InlineSvgStyles(string html) => html;
 
         /// <summary>
-        /// Placeholder kept from the original file. Return the HTML with
+        /// Placeholder kept from the original file. Returns the HTML with
         /// pdf-specific CSS injected. The defaults below make the offline
         /// PDF visually match the on-screen reader reasonably well.
         /// </summary>
@@ -191,7 +193,6 @@ namespace BookViewer.Services
                 sb.Append("pane.redAnswer .tbred,pane.redAnswer svg.tbred{visibility:hidden !important;}");
             sb.Append("</style>");
 
-            // Inject right after <head> if present, else at top of doc.
             var idx = html.IndexOf("<head", StringComparison.OrdinalIgnoreCase);
             if (idx >= 0)
             {
@@ -218,12 +219,12 @@ namespace BookViewer.Services
             {
                 try
                 {
-                    var sub  = m.Groups["sub"].Value.ToLowerInvariant();
-                    var ext  = sub switch
+                    var sub = m.Groups["sub"].Value.ToLowerInvariant();
+                    var ext = sub switch
                     {
-                        "jpeg" => ".jpg",
+                        "jpeg"    => ".jpg",
                         "svg+xml" => ".svg",
-                        _ => "." + sub
+                        _         => "." + sub
                     };
                     var file = Path.Combine(dir, $"img_{counter++}{ext}");
                     await File.WriteAllBytesAsync(file, Convert.FromBase64String(m.Groups["data"].Value));
@@ -247,8 +248,7 @@ namespace BookViewer.Services
 
             try
             {
-                // 1) Embedded @font-face fonts already produced by BookService
-                var faceRegex = new Regex(@"@font-face\s*\{[^}]*\}", RegexOptions.IgnoreCase);
+                var faceRegex = new Regex(@"@font-face\s*\{[^}]*\}",           RegexOptions.IgnoreCase);
                 var urlRegex  = new Regex(@"url\(\s*['""]?(?<u>[^'""\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
                 var fmtRegex  = new Regex(@"format\(\s*['""]?(?<f>[^'""\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
 
@@ -261,7 +261,6 @@ namespace BookViewer.Services
                     var uri = url.Groups["u"].Value;
                     var fmt = fmtRegex.Match(face.Value).Groups["f"].Value.ToLowerInvariant();
 
-                    // data: URI? Decode to a temp file.
                     if (uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
                     {
                         var comma = uri.IndexOf(',');
@@ -357,12 +356,11 @@ namespace BookViewer.Services
                     float.TryParse(styleMatch.Groups[2].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out topPx);
                 }
 
-                var wm = Regex.Match(tag, @"\bwidth\s*=\s*[""']([\d\.]+)(?:px)?[""']", RegexOptions.IgnoreCase);
+                var wm = Regex.Match(tag, @"\bwidth\s*=\s*[""']([\d\.]+)(?:px)?[""']",  RegexOptions.IgnoreCase);
                 var hm = Regex.Match(tag, @"\bheight\s*=\s*[""']([\d\.]+)(?:px)?[""']", RegexOptions.IgnoreCase);
                 if (wm.Success) float.TryParse(wm.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out widthPx);
                 if (hm.Success) float.TryParse(hm.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out heightPx);
 
-                // style width/height fallback
                 if (widthPx <= 0f)
                 {
                     var m = Regex.Match(tag, @"style\s*=\s*[""'][^""']*\bwidth\s*:\s*([\d\.]+)px", RegexOptions.IgnoreCase);
@@ -388,7 +386,6 @@ namespace BookViewer.Services
                     hasVb = vbW > 0f && vbH > 0f;
                 }
 
-                // If no viewBox, treat user-space dimensions as the pixel dims.
                 if (!hasVb)
                 {
                     vbX = 0f; vbY = 0f;
@@ -396,36 +393,23 @@ namespace BookViewer.Services
                     vbH = heightPx > 0f ? heightPx : 0f;
                 }
 
-                // If we still don't know the pixel width/height, inherit from viewBox.
-                if (widthPx  <= 0f) widthPx  = vbW > 0f ? vbW : 0f;
-                if (heightPx <= 0f) heightPx = vbH > 0f ? vbH : 0f;
+                if (widthPx  <= 0f) widthPx  = vbW > 0f ? vbW : 1024f;
+                if (heightPx <= 0f) heightPx = vbH > 0f ? vbH : 1344f;
 
-                // Skip groups we can't position — but if the SVG has neither
-                // width/height nor viewBox, assume it fills the page. This is
-                // the common "absolute positioned overlay" case.
-                if (widthPx  <= 0f) widthPx  = 1024f;
-                if (heightPx <= 0f) heightPx = 1344f;
-
-                // Position in PDF points (origin bottom-left):
-                //   X = leftPx * pxToPt
-                //   Y = pageHeight - (topPx + heightPx) * pxToPt
-                //   W = widthPx  * pxToPt
-                //   H = heightPx * pxToPt
                 var ap = new AnswerPositions
                 {
                     X = leftPx   * PxToPt,
                     Y = pageHeight - (topPx + heightPx) * PxToPt,
                     W = widthPx  * PxToPt,
                     H = heightPx * PxToPt,
-                    ViewBoxX = vbX,
-                    ViewBoxY = vbY,
-                    ViewBoxW = vbW,
-                    ViewBoxH = vbH,
+                    ViewBoxX  = vbX,
+                    ViewBoxY  = vbY,
+                    ViewBoxW  = vbW,
+                    ViewBoxH  = vbH,
                     HasViewBox = hasVb
                 };
 
                 // ---- inner shapes ----
-                // Matches self-closing AND paired tags for path/circle/line/etc.
                 var elRegex = new Regex(
                     @"<(?<type>path|circle|line|rect|ellipse|polyline|polygon)\b(?<attrs>[^>]*?)(?:/>|>(?<inner>[\s\S]*?)</\k<type>>)",
                     RegexOptions.IgnoreCase);
@@ -437,7 +421,7 @@ namespace BookViewer.Services
                 {
                     var el = new SvgElement
                     {
-                        Type = em.Groups["type"].Value.ToLowerInvariant(),
+                        Type      = em.Groups["type"].Value.ToLowerInvariant(),
                         InnerText = em.Groups["inner"].Value
                     };
                     foreach (Match am in attrRegex.Matches(em.Groups["attrs"].Value))
@@ -470,12 +454,6 @@ namespace BookViewer.Services
 
                 canvas.SaveState();
 
-                // ---- Build SVG user-space -> PDF coordinate CTM ----
-                // Desired mapping (SVG top-left origin, y-down):
-                //   user (vbX,        vbY       ) -> pdf (g.X,           g.Y + g.H)
-                //   user (vbX + vbW,  vbY + vbH ) -> pdf (g.X + g.W,     g.Y       )
-                //
-                // Compute scale, then translate:
                 float userW = g.HasViewBox ? g.ViewBoxW : g.W / PxToPt;
                 float userH = g.HasViewBox ? g.ViewBoxH : g.H / PxToPt;
                 if (userW <= 0f || userH <= 0f) { canvas.RestoreState(); continue; }
@@ -483,14 +461,11 @@ namespace BookViewer.Services
                 float sx =  g.W / userW;        // +horizontal scale
                 float sy = -g.H / userH;        // −vertical scale (flips y)
                 float tx =  g.X - g.ViewBoxX * sx;
-                float ty =  g.Y + g.H + g.ViewBoxY * (g.H / userH); // add back vbY shift
+                float ty =  g.Y + g.H + g.ViewBoxY * (g.H / userH);
 
-                // ConcatMatrix(a, b, c, d, e, f) == [a b 0; c d 0; e f 1]
-                // so (x, y) -> (a*x + c*y + e, b*x + d*y + f).
+                // ConcatMatrix(a, b, c, d, e, f): (x, y) -> (a*x + c*y + e, b*x + d*y + f)
                 canvas.ConcatMatrix(sx, 0, 0, sy, tx, ty);
 
-                // Because of the y-flip, line width must be set in user units.
-                // 1.5pt on the page → 1.5/sx user units roughly.
                 float lineWidthUser = 1.5f / Math.Max(0.0001f, Math.Abs(sx));
                 canvas.SetLineWidth(lineWidthUser);
                 canvas.SetLineCap(PdfCanvas.LINE_CAP_ROUND);
@@ -505,18 +480,16 @@ namespace BookViewer.Services
 
         private void DrawSvgElement(PdfCanvas canvas, SvgElement el)
         {
-            // Resolve paint (defaults per SVG spec: fill=black, stroke=none)
             bool hasFillAttr   = el.Attributes.TryGetValue("fill",   out var fillVal);
             bool hasStrokeAttr = el.Attributes.TryGetValue("stroke", out var strokeVal);
 
-            bool doFill   = hasFillAttr
+            bool doFill = hasFillAttr
                 ? (fillVal != "none" && fillVal != "transparent")
                 : true;                                     // default fill = black
             bool doStroke = hasStrokeAttr
                 ? (strokeVal != "none" && strokeVal != "transparent")
                 : false;                                    // default stroke = none
 
-            // Honor opacity / fill-opacity / stroke-opacity
             float fillAlpha = 1f, strokeAlpha = 1f;
             if (TryFloat(el.Attributes, "fill-opacity",   out var fo)) fillAlpha   = Clamp01(fo);
             if (TryFloat(el.Attributes, "stroke-opacity", out var so)) strokeAlpha = Clamp01(so);
@@ -529,32 +502,21 @@ namespace BookViewer.Services
             Color fillColor   = ParseSvgColor(fillVal)   ?? BookRed;
             Color strokeColor = ParseSvgColor(strokeVal) ?? BookRed;
 
-            // If a stroke color was specified we implicitly draw it (SVG rule).
-            if (hasStrokeAttr && doStroke) { /* already */ }
-
-            // Explicit stroke-width (in user units)
             if (TryFloat(el.Attributes, "stroke-width", out var sw) && sw > 0f)
                 canvas.SetLineWidth(sw);
 
-            if (doFill)
-                canvas.SetFillColor(fillAlpha >= 1f
-                    ? fillColor
-                    : new DeviceRgb(
-                        ((DeviceRgb)fillColor).GetColorSpace() == null ? 0 : 0,
-                        ((DeviceRgb)fillColor).GetColorSpace() == null ? 0 : 0,
-                        0));
-            else
-                canvas.SetFillColor(BookRed);
+            // ---- Resolve final RGB (bake opacity over white paper) ----
+            var fillRgb   = BakeAlpha(fillColor,   fillAlpha);
+            var strokeRgb = BakeAlpha(strokeColor, strokeAlpha);
 
-            if (doStroke) canvas.SetStrokeColor(strokeColor);
+            if (doFill)   canvas.SetFillColor(fillRgb);
+            if (doStroke) canvas.SetStrokeColor(strokeRgb);
 
             switch (el.Type)
             {
                 case "path":
                     if (el.Attributes.TryGetValue("d", out var d))
-                    {
                         PaintPath(canvas, d, doFill, doStroke);
-                    }
                     break;
 
                 case "line":
@@ -576,8 +538,8 @@ namespace BookViewer.Services
                     {
                         canvas.Circle(cx, cy, r);
                         if (doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                        else if (doFill) canvas.Fill();
-                        else if (doStroke) canvas.Stroke();
+                        else if (doFill)        canvas.Fill();
+                        else if (doStroke)      canvas.Stroke();
                     }
                     break;
 
@@ -589,8 +551,8 @@ namespace BookViewer.Services
                     {
                         canvas.Ellipse(ecx - rx, ecy - ry, ecx + rx, ecy + ry);
                         if (doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                        else if (doFill) canvas.Fill();
-                        else if (doStroke) canvas.Stroke();
+                        else if (doFill)        canvas.Fill();
+                        else if (doStroke)      canvas.Stroke();
                     }
                     break;
 
@@ -602,8 +564,8 @@ namespace BookViewer.Services
                     {
                         canvas.Rectangle(rx0, ry0, rw, rh);
                         if (doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                        else if (doFill) canvas.Fill();
-                        else if (doStroke) canvas.Stroke();
+                        else if (doFill)        canvas.Fill();
+                        else if (doStroke)      canvas.Stroke();
                     }
                     break;
 
@@ -624,16 +586,15 @@ namespace BookViewer.Services
                             if (el.Type == "polygon") canvas.ClosePath();
 
                             if (el.Type == "polygon" && doFill && doStroke) { canvas.Fill(); canvas.Stroke(); }
-                            else if (el.Type == "polygon" && doFill) canvas.Fill();
-                            else if (doStroke) canvas.Stroke();
-                            else if (el.Type == "polygon") canvas.Fill();
+                            else if (el.Type == "polygon" && doFill)        canvas.Fill();
+                            else if (doStroke)                              canvas.Stroke();
+                            else if (el.Type == "polygon")                  canvas.Fill();
                         }
                     }
                     break;
 
                 case "text":
-                    // Optional: draw text overlay. iText's text drawing on a
-                    // PdfCanvas requires a Font + setFontAndSize; leave for now.
+                    // Optional: draw text overlay.
                     break;
             }
         }
@@ -656,7 +617,7 @@ namespace BookViewer.Services
 
             int i = 0;
             float curX = 0f, curY = 0f;
-            float subX = 0f, subY = 0f;      // start of current subpath
+            float subX = 0f, subY = 0f;
             float lastCtrlX = 0f, lastCtrlY = 0f;
             char prevCmd = '\0';
             char cmd = 'M';
@@ -667,16 +628,9 @@ namespace BookViewer.Services
                 var t = tokens[i++];
                 return float.TryParse(t, NumberStyles.Any, CultureInfo.InvariantCulture, out var v) ? v : 0f;
             }
-            bool HasNum()
-            {
-                if (i >= tokens.Count) return false;
-                var c = tokens[i][0];
-                return char.IsDigit(c) || c == '-' || c == '+' || c == '.';
-            }
 
             while (i < tokens.Count)
             {
-                // Read command letter if present
                 if (char.IsLetter(tokens[i][0]))
                 {
                     cmd = tokens[i][0];
@@ -691,7 +645,6 @@ namespace BookViewer.Services
                 }
                 else
                 {
-                    // Implicit command repetition
                     if      (prevCmd == 'M') cmd = 'L';
                     else if (prevCmd == 'm') cmd = 'l';
                     else                     cmd = prevCmd;
@@ -867,7 +820,6 @@ namespace BookViewer.Services
                     case 'A':
                     case 'a':
                     {
-                        // Arc — approximate as polyline for robustness.
                         float rx  = NextNum(), ry  = NextNum();
                         float phi = NextNum();
                         bool largeArc = NextNum() != 0f;
@@ -881,7 +833,6 @@ namespace BookViewer.Services
                         break;
                     }
                     default:
-                        // Unknown command — consume one number to avoid infinite loop.
                         i++;
                         break;
                 }
@@ -894,7 +845,6 @@ namespace BookViewer.Services
 
         private static void EmitQuadratic(PdfCanvas canvas, float x0, float y0, float qx, float qy, float x, float y)
         {
-            // Exact conversion of quadratic Bezier to cubic.
             float cx1 = x0 + 2f / 3f * (qx - x0);
             float cy1 = y0 + 2f / 3f * (qy - y0);
             float cx2 = x  + 2f / 3f * (qx - x);
@@ -906,7 +856,6 @@ namespace BookViewer.Services
             float x0, float y0, float rx, float ry, float phiDeg,
             bool largeArc, bool sweep, float x1, float y1)
         {
-            // Zero-radius arc: straight line.
             if (rx <= 0f || ry <= 0f) { canvas.LineTo(x1, y1); return; }
 
             double phi = phiDeg * Math.PI / 180.0;
@@ -921,7 +870,6 @@ namespace BookViewer.Services
             double rx2 = rx * rx, ry2 = ry * ry;
             double x1p2 = x1p * x1p, y1p2 = y1p * y1p;
 
-            // Correct out-of-range radii
             double lambda = x1p2 / rx2 + y1p2 / ry2;
             if (lambda > 1.0)
             {
@@ -947,11 +895,10 @@ namespace BookViewer.Services
             if (!sweep && dTheta > 0) dTheta -= 2 * Math.PI;
             else if (sweep && dTheta < 0) dTheta += 2 * Math.PI;
 
-            // Flatten the arc into line segments.
             int steps = Math.Max(8, (int)(Math.Abs(dTheta) / (Math.PI / 12.0)));
             for (int k = 1; k <= steps; k++)
             {
-                double t = theta1 + dTheta * k / steps;
+                double t  = theta1 + dTheta * k / steps;
                 double ex = cx + rx * Math.Cos(t) * cosPhi - ry * Math.Sin(t) * sinPhi;
                 double ey = cy + rx * Math.Cos(t) * sinPhi + ry * Math.Sin(t) * cosPhi;
                 canvas.LineTo((float)ex, (float)ey);
@@ -967,19 +914,46 @@ namespace BookViewer.Services
             value = 0f;
             if (!attrs.TryGetValue(key, out var s) || string.IsNullOrWhiteSpace(s)) return false;
             s = s.Trim();
-            // Strip a trailing unit suffix if present (px/pt/mm/…)
             s = Regex.Replace(s, @"[a-zA-Z%]+$", "");
             return float.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out value);
         }
 
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
 
+        /// <summary>
+        /// Bakes an alpha value into an RGB color by compositing it over white.
+        /// <c>PdfCanvas.SetFillColor(color, alpha)</c> doesn't exist in iText 8,
+        /// so this is the portable way to render semi-transparent SVG fills.
+        /// </summary>
+        private static DeviceRgb BakeAlpha(Color color, float alpha)
+        {
+            if (alpha >= 0.999f)
+                return color as DeviceRgb ?? BookRed;
+            if (alpha <= 0.001f)
+                return new DeviceRgb(255, 255, 255);
+
+            var rgb = color as DeviceRgb;
+            if (rgb == null) return BookRed;
+
+            float[] ch = rgb.GetColorValue();
+            if (ch == null || ch.Length < 3) return BookRed;
+
+            int outR = (int)Math.Round(alpha * ch[0] + (1f - alpha) * 255f);
+            int outG = (int)Math.Round(alpha * ch[1] + (1f - alpha) * 255f);
+            int outB = (int)Math.Round(alpha * ch[2] + (1f - alpha) * 255f);
+
+            return new DeviceRgb(
+                Math.Clamp(outR, 0, 255),
+                Math.Clamp(outG, 0, 255),
+                Math.Clamp(outB, 0, 255));
+        }
+
         private static Color? ParseSvgColor(string? raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return null;
             raw = raw.Trim();
-            if (raw.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
-            if (raw.Equals("transparent", StringComparison.OrdinalIgnoreCase)) return null;
+            if (raw.Equals("none",         StringComparison.OrdinalIgnoreCase)) return null;
+            if (raw.Equals("transparent",  StringComparison.OrdinalIgnoreCase)) return null;
             if (raw.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return BookRed;
 
             if (raw.StartsWith("#"))
@@ -1007,7 +981,6 @@ namespace BookViewer.Services
                         int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture));
             }
 
-            // Named colors — small subset; extend as needed.
             return raw.ToLowerInvariant() switch
             {
                 "black"   => new DeviceRgb(0, 0, 0),
