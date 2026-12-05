@@ -13,7 +13,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Path  = System.IO.Path;
+using Path = System.IO.Path;
 using Color = iText.Kernel.Colors.Color;
 
 namespace BookViewer.Services
@@ -22,12 +22,12 @@ namespace BookViewer.Services
     {
         private readonly BookService _bookService;
 
-        public event EventHandler<int>?    OnProgress;
+        public event EventHandler<int>? OnProgress;
         public event EventHandler<string>? OnComplete;
         public event EventHandler<string>? OnError;
 
         private const float PxToPt = 0.75f; // 96dpi -> 72pt
-        private static readonly DeviceRgb BookRed  = new DeviceRgb(228, 4, 119);
+        private static readonly DeviceRgb BookRed = new DeviceRgb(228, 4, 119);
         private static readonly DeviceRgb BookBlue = new DeviceRgb(0, 122, 255);
 
         public PdfExportService(BookService bookService)
@@ -75,34 +75,40 @@ namespace BookViewer.Services
                     html = InlineSvgStyles(html);
 
                     var fontProvider = await BuildFontProviderAsync(html, tempDir);
-                    var converterProperties = new ConverterProperties();
-                    converterProperties.SetFontProvider(fontProvider);
-                    converterProperties.SetCreateAcroForm(false);
-                    converterProperties.SetBaseUri(Path.GetDirectoryName(filePath));
-
-                    // Get the EXACT dimensions of the book page
+                    
                     float pageWidthPt  = _bookService.CurrentPageWidth  > 0 ? _bookService.CurrentPageWidth  * PxToPt : 768f;
                     float pageHeightPt = _bookService.CurrentPageHeight > 0 ? _bookService.CurrentPageHeight * PxToPt : 1008f;
                     var finalPageSize  = new PageSize(pageWidthPt, pageHeightPt);
 
                     byte[] pageBytes;
 
-                    // ---- 1) Render the base page ----
+                    // 1. Render the base page
                     using (var ms = new MemoryStream())
                     {
                         using (var writer = new PdfWriter(ms))
                         using (var pdf = new PdfDocument(writer))
                         {
-                            // Set the page size to the exact book page size.
+                            var converterProperties = new ConverterProperties();
+                            converterProperties.SetFontProvider(fontProvider);
+                            converterProperties.SetCreateAcroForm(false);
+                            converterProperties.SetBaseUri(Path.GetDirectoryName(filePath));
+
                             pdf.SetDefaultPageSize(finalPageSize);
-                            
-                            // Convert HTML to PDF
                             HtmlConverter.ConvertToPdf(html, pdf, converterProperties);
+
+                            // Force exact page dimensions to overwrite iText's auto-scaling and margins
+                            for (int p = 1; p <= pdf.GetNumberOfPages(); p++)
+                            {
+                                var page = pdf.GetPage(p);
+                                var box = new Rectangle(0, 0, pageWidthPt, pageHeightPt);
+                                page.SetMediaBox(box);
+                                page.SetCropBox(box);
+                            }
                         }
                         pageBytes = ms.ToArray();
                     }
 
-                    // ---- 2) Overlay answer geometry (only when asked) ----
+                    // 2. Overlay answer geometry
                     if (includeAnswers)
                     {
                         var overlays = ExtractAnswerPositions(html, pageHeightPt);
@@ -125,7 +131,7 @@ namespace BookViewer.Services
 
                 OnProgress?.Invoke(this, 100);
 
-                // ---- 3) Merge into a single document ----
+                // 3. Merge into a single document
                 using (var writer = new PdfWriter(outputPath))
                 using (var mergedPdf = new PdfDocument(writer))
                 {
@@ -167,18 +173,13 @@ namespace BookViewer.Services
             var sb = new StringBuilder();
             sb.Append("<style id='pdf-override'>");
             
-            // 1. Strip body margins, padding, and flexbox centering completely.
+            // Force the page to match exactly the book's dimensions, stripped of all margins
             sb.Append("html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 100% !important; height: 100% !important; display: block !important; overflow: hidden !important; }");
-            
-            // 2. Lock the wrapper and container EXACTLY to the top-left corner.
-            // We use fixed width/height on the wrapper to match the container.
             sb.Append(".page-wrapper { margin: 0 !important; padding: 0 !important; display: block !important; width: 100% !important; height: 100% !important; justify-content: flex-start !important; align-items: flex-start !important; }");
             sb.Append(".page-container { margin: 0 !important; padding: 0 !important; transform: none !important; box-shadow: none !important; display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; }");
             
-            // 3. Remove interactive UI elements
             sb.Append("img.resbtn, .resbtn { display: none !important; }");
             
-            // 4. Answer layers
             sb.Append("pane.redAnswer .tbred { color: #E40477 !important; }");
             if (!includeTeacherNotes)
                 sb.Append("hsg[redanswertype='teacherNotes'], hsg[redAnswerType='teacherNotes'] { display: none !important; }");
