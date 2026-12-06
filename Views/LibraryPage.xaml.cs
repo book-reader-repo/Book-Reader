@@ -1,28 +1,99 @@
 using BookViewer.Models;
+using BookViewer.Services;
 using Microsoft.Maui.Controls;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 namespace BookViewer.Views
 {
     public partial class LibraryPage : ContentPage
     {
-        public class LibraryBook
+        public class LibraryBook : INotifyPropertyChanged
         {
+            private bool _isSelected;
+            private bool _isSelectionMode;
+            private ImageSource _coverImageSource;
+
+            public event PropertyChangedEventHandler? PropertyChanged;
+
             public string FolderPath { get; set; } = "";
             public string BookId { get; set; } = "";
             public string Title { get; set; } = "";
             public string DisplayName { get; set; } = "";
             public string BookIdLabel { get; set; } = "";
-            public ImageSource CoverImageSource { get; set; }
             public BookData Data { get; set; }
+
+            public ImageSource CoverImageSource
+            {
+                get => _coverImageSource;
+                set
+                {
+                    if (_coverImageSource != value)
+                    {
+                        _coverImageSource = value;
+                        OnPropertyChanged();
+                    }
+                }
+            }
+
+            public bool IsSelected
+            {
+                get => _isSelected;
+                set
+                {
+                    if (_isSelected != value)
+                    {
+                        _isSelected = value;
+                        OnPropertyChanged();
+                        OnPropertyChanged(nameof(SelectionBadgeText));
+                        OnPropertyChanged(nameof(SelectionBadgeColor));
+                        OnPropertyChanged(nameof(SelectionBorderColor));
+                    }
+                }
+            }
+
+            public bool IsSelectionMode
+            {
+                get => _isSelectionMode;
+                set
+                {
+                    if (_isSelectionMode != value)
+                    {
+                        _isSelectionMode = value;
+                        OnPropertyChanged();
+                        OnPropertyChanged(nameof(IsSelectionBadgeVisible));
+                        OnPropertyChanged(nameof(SelectionBorderColor));
+                    }
+                }
+            }
+
+            public bool IsSelectionBadgeVisible => IsSelectionMode || IsSelected;
+
+            public string SelectionBadgeText => IsSelected ? "✓" : "○";
+
+            public Color SelectionBadgeColor => IsSelected
+                ? Color.FromArgb("#E40477")
+                : Color.FromArgb("#88000000");
+
+            public Color SelectionBorderColor => IsSelected
+                ? Color.FromArgb("#E40477")
+                : Colors.Transparent;
+
+            private void OnPropertyChanged([CallerMemberName] string? name = null)
+                => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
 
         private readonly List<LibraryBook> _allBooks = new();
         private readonly List<LibraryBook> _books = new();
+        private readonly HashSet<LibraryBook> _selectedBooks = new();
+
+        private bool _isSelectMode;
+        private bool _isBusy;
 
         // Used to suppress the tap that follows a long-press.
         private LibraryBook _longPressedBook;
@@ -44,6 +115,7 @@ namespace BookViewer.Views
         private void LoadBooks()
         {
             _allBooks.Clear();
+            _selectedBooks.Clear();
 
             var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var booksDir = Path.Combine(documentsPath, "BookViewer", "Books");
@@ -52,12 +124,12 @@ namespace BookViewer.Views
             {
                 Directory.CreateDirectory(booksDir);
                 ApplyFilter();
+                UpdateSelectionUi();
                 return;
             }
 
             foreach (var dir in Directory.GetDirectories(booksDir))
             {
-                // Skip temp / resource folders
                 var name = Path.GetFileName(dir);
                 if (name.StartsWith("temp_", StringComparison.OrdinalIgnoreCase)) continue;
                 if (name.Equals("resources", StringComparison.OrdinalIgnoreCase)) continue;
@@ -87,6 +159,7 @@ namespace BookViewer.Views
                         ? ImageSource.FromFile(cover)
                         : (ImageSource)"appicon.png";
 
+                    book.IsSelectionMode = _isSelectMode;
                     _allBooks.Add(book);
                 }
                 catch (Exception ex)
@@ -106,6 +179,7 @@ namespace BookViewer.Views
             });
 
             ApplyFilter();
+            UpdateSelectionUi();
         }
 
         private void ApplyFilter()
@@ -141,6 +215,73 @@ namespace BookViewer.Views
                 else
                     StatusLabel.Text = $"{_books.Count} / {_allBooks.Count}";
             }
+        }
+
+        private void SetSelectMode(bool enabled)
+        {
+            _isSelectMode = enabled;
+
+            if (!_isSelectMode)
+            {
+                foreach (var b in _allBooks)
+                    b.IsSelected = false;
+                _selectedBooks.Clear();
+            }
+
+            foreach (var b in _allBooks)
+                b.IsSelectionMode = _isSelectMode;
+
+            UpdateSelectionUi();
+        }
+
+        private void ToggleBookSelection(LibraryBook book)
+        {
+            if (book == null) return;
+
+            if (_selectedBooks.Contains(book))
+            {
+                _selectedBooks.Remove(book);
+                book.IsSelected = false;
+            }
+            else
+            {
+                _selectedBooks.Add(book);
+                book.IsSelected = true;
+            }
+
+            if (_isSelectMode && _selectedBooks.Count == 0)
+            {
+                // Keep select mode active until user taps Cancel/Select
+            }
+
+            UpdateSelectionUi();
+        }
+
+        private void UpdateSelectionUi()
+        {
+            if (SelectModeButton != null)
+                SelectModeButton.Text = _isSelectMode ? "Done" : "Select";
+
+            if (TitleLabel != null)
+                TitleLabel.Text = _isSelectMode ? $"Select ({_selectedBooks.Count})" : "Library";
+
+            if (SelectionActionBar != null)
+                SelectionActionBar.IsVisible = _isSelectMode;
+
+            if (SelectionCountLabel != null)
+                SelectionCountLabel.Text = $"{_selectedBooks.Count} selected";
+
+            bool hasSelection = _selectedBooks.Count > 0 && !_isBusy;
+            if (ExportSelectedButton != null)
+                ExportSelectedButton.IsEnabled = hasSelection;
+            if (DeleteSelectedButton != null)
+                DeleteSelectedButton.IsEnabled = hasSelection;
+        }
+
+        private void OnToggleSelectModeClicked(object sender, EventArgs e)
+        {
+            if (_isBusy) return;
+            SetSelectMode(!_isSelectMode);
         }
 
         private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
@@ -183,6 +324,12 @@ namespace BookViewer.Views
                 return;
             }
 
+            if (_isSelectMode)
+            {
+                ToggleBookSelection(book);
+                return;
+            }
+
             try
             {
                 var toc = new TocPage(book.FolderPath, book.Data);
@@ -196,6 +343,8 @@ namespace BookViewer.Views
 
         private async void OnBookLongPressed(object sender, EventArgs e)
         {
+            if (_isBusy) return;
+
             if (sender is not BookViewer.Behaviors.LongPressBehavior behavior)
                 return;
 
@@ -204,6 +353,13 @@ namespace BookViewer.Views
 
             _longPressedBook = book;
             _longPressTime = DateTime.UtcNow;
+
+            if (!_isSelectMode)
+            {
+                SetSelectMode(true);
+                ToggleBookSelection(book);
+                return;
+            }
 
             await ConfirmDeleteBookAsync(book);
         }
@@ -219,47 +375,195 @@ namespace BookViewer.Views
 
             if (!confirm) return;
 
+            await DeleteBooksInternalAsync(new[] { book });
+        }
+
+        private async void OnDeleteSelectedClicked(object sender, EventArgs e)
+        {
+            if (_isBusy || _selectedBooks.Count == 0) return;
+
+            var targets = _selectedBooks.ToList();
+            var confirm = await DisplayAlert(
+                "Delete Selected Books",
+                $"Delete {targets.Count} selected book(s) from your library?\n\nThis removes the downloaded files from disk.",
+                "Delete", "Cancel");
+
+            if (!confirm) return;
+
+            await DeleteBooksInternalAsync(targets);
+        }
+
+        private async Task DeleteBooksInternalAsync(IReadOnlyList<LibraryBook> targets)
+        {
+            _isBusy = true;
+            UpdateSelectionUi();
+
+            int deletedCount = 0;
+            var failures = new List<string>();
+
             try
             {
-                // Drop the cover image reference so the file handle is released
-                book.CoverImageSource = null;
+                foreach (var book in targets)
+                    book.CoverImageSource = null;
 
-                // Rebind the collection so the Image handler is detached before deletion
                 BooksCollection.ItemsSource = null;
-
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
-
-                // Small delay for OS to release any lingering file handles
                 await Task.Delay(150);
 
-                if (Directory.Exists(book.FolderPath))
-                    Directory.Delete(book.FolderPath, true);
+                foreach (var book in targets)
+                {
+                    try
+                    {
+                        if (Directory.Exists(book.FolderPath))
+                            Directory.Delete(book.FolderPath, true);
 
-                _allBooks.Remove(book);
-                _books.Remove(book);
+                        _allBooks.Remove(book);
+                        _books.Remove(book);
+                        _selectedBooks.Remove(book);
+                        deletedCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Add($"book_{book.BookId}: {ex.Message}");
+                    }
+                }
+
+                if (_selectedBooks.Count == 0)
+                    _isSelectMode = false;
 
                 ApplyFilter();
+                UpdateSelectionUi();
 
-                StatusLabel.Text = $"Removed book_{book.BookId}";
+                if (failures.Count > 0)
+                {
+                    await DisplayAlert("Delete Partial",
+                        $"Deleted {deletedCount} book(s), {failures.Count} failed:\n\n" + string.Join("\n", failures),
+                        "OK");
+                }
+                else if (deletedCount > 0)
+                {
+                    StatusLabel.Text = deletedCount == 1
+                        ? "Removed 1 book"
+                        : $"Removed {deletedCount} books";
+                }
             }
-            catch (Exception ex)
+            finally
             {
-                await DisplayAlert("Delete Failed",
-                    $"Could not delete the book folder:\n{ex.Message}\n\n{book.FolderPath}", "OK");
-                // Restore the list on failure
-                ApplyFilter();
+                _isBusy = false;
+                UpdateSelectionUi();
+            }
+        }
+
+        private async void OnExportSelectedClicked(object sender, EventArgs e)
+        {
+            if (_isBusy || _selectedBooks.Count == 0) return;
+
+            var targets = _selectedBooks.ToList();
+            bool includeAnswers = await DisplayAlert(
+                "Export PDF",
+                $"Export {targets.Count} selected book(s) to PDF?",
+                "With Answers", "Without Answers");
+
+            _isBusy = true;
+            UpdateSelectionUi();
+
+            var exportsDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "BookViewer", "Exports");
+            Directory.CreateDirectory(exportsDir);
+
+            int exported = 0;
+            var failures = new List<string>();
+
+            try
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    var book = targets[i];
+                    var bookService = new BookService();
+                    await bookService.LoadBookAsync(book.FolderPath);
+
+                    if (bookService.PageFiles.Count == 0)
+                    {
+                        failures.Add($"book_{book.BookId}: No pages found");
+                        continue;
+                    }
+
+                    var safeId = string.IsNullOrWhiteSpace(book.BookId)
+                        ? Path.GetFileName(book.FolderPath)
+                        : $"book_{book.BookId}";
+                    var outputPath = Path.Combine(exportsDir, $"{safeId}.pdf");
+
+                    var pdfService = new PdfExportService(bookService);
+                    var tcs = new TaskCompletionSource<bool>();
+
+                    EventHandler<int> progressHandler = (s, p) =>
+                    {
+                        Dispatcher.Dispatch(() =>
+                            StatusLabel.Text = $"[{i + 1}/{targets.Count}] Exporting {safeId}: {p}%");
+                    };
+
+                    EventHandler<string> completeHandler = null!;
+                    EventHandler<string> errorHandler = null!;
+
+                    completeHandler = (s, path) =>
+                    {
+                        pdfService.OnProgress -= progressHandler;
+                        pdfService.OnComplete -= completeHandler;
+                        pdfService.OnError -= errorHandler;
+                        tcs.TrySetResult(true);
+                    };
+
+                    errorHandler = (s, err) =>
+                    {
+                        pdfService.OnProgress -= progressHandler;
+                        pdfService.OnComplete -= completeHandler;
+                        pdfService.OnError -= errorHandler;
+                        failures.Add($"{safeId}: {err}");
+                        tcs.TrySetResult(false);
+                    };
+
+                    pdfService.OnProgress += progressHandler;
+                    pdfService.OnComplete += completeHandler;
+                    pdfService.OnError += errorHandler;
+
+                    await pdfService.ExportBookAsPdfAsync(
+                        outputPath,
+                        includeAnswers: includeAnswers,
+                        includeTeacherNotes: includeAnswers,
+                        includeStudentAnswers: includeAnswers);
+
+                    if (await tcs.Task)
+                        exported++;
+                }
+
+                StatusLabel.Text = $"Exported {exported}/{targets.Count} book(s) to {exportsDir}";
+                await DisplayAlert(
+                    "Export PDF",
+                    failures.Count == 0
+                        ? $"Exported {exported} PDF(s) to:\n{exportsDir}"
+                        : $"Exported {exported}/{targets.Count} PDF(s).\n\nErrors:\n" + string.Join("\n", failures),
+                    "OK");
+            }
+            finally
+            {
+                _isBusy = false;
+                UpdateSelectionUi();
             }
         }
 
         private async void OnRefreshClicked(object sender, EventArgs e)
         {
+            if (_isBusy) return;
             LoadBooks();
             await Task.CompletedTask;
         }
 
         private async void OnDownloadClicked(object sender, EventArgs e)
         {
+            if (_isBusy) return;
+
             var number = await DisplayPromptAsync("",
                 "",
                 "OK", "Cancel", "", -1, Keyboard.Numeric);
@@ -302,6 +606,8 @@ namespace BookViewer.Views
 
         private async void OnBatchDownloadClicked(object sender, EventArgs e)
         {
+            if (_isBusy) return;
+
             var startInput = await DisplayPromptAsync(
                 "Batch Download",
                 "Start book number:",
