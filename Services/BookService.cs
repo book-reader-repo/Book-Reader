@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -541,14 +542,9 @@ img.resbtn:active { opacity: .6 !important; }
         {
             if (!_folioToStepFiles.TryGetValue(folio, out var files) || files.Count == 0)
                 return -1;
-            // First occurrence wins as a fallback — prefer the section-aware overload.
             return GetIndexForStepFile(files[0]);
         }
         
-        /// <summary>
-        /// Section-aware folio lookup. Use this whenever the section is known —
-        /// folios restart per unit/section in some books, so a bare folio is ambiguous.
-        /// </summary>
         public int GetIndexForFolio(string sectionId, int folio)
         {
             if (!string.IsNullOrEmpty(sectionId))
@@ -564,7 +560,6 @@ img.resbtn:active { opacity: .6 !important; }
             if (string.IsNullOrEmpty(sectionId)) return -1;
             if (_sectionFolioMap.TryGetValue(sectionId, out var fm) && fm.TryGetValue(folio, out var sf))
             {
-                // Try section-scoped index first (resolves duplicate filenames across sections)
                 if (_sectionStepFileToIndex.TryGetValue(sectionId, out var secMap))
                 {
                     var bare = Path.GetFileNameWithoutExtension(sf);
@@ -596,6 +591,12 @@ img.resbtn:active { opacity: .6 !important; }
             {
                 Log($"=== LOADING BOOK from: {folderPath} ===");
                 _currentBookPath = folderPath;
+
+                if (!string.IsNullOrEmpty(_tempFolder) && Directory.Exists(_tempFolder))
+                {
+                    try { Directory.Delete(_tempFolder, true); } catch { }
+                }
+
                 _assetCache.Clear();
                 _fontCache.Clear();
                 _lastFontCss = "";
@@ -763,9 +764,6 @@ img.resbtn:active { opacity: .6 !important; }
                     catch (Exception ex) { Log($"Error parsing {pagesXmlPath}: {ex.Message}"); }
                 }
         
-                // Build section-scoped step-file → global index maps so a step file
-                // "steps_1.html" inside section s_3 resolves to the correct global page even
-                // when other sections also contain a file named "steps_1.html".
                 foreach (var kv in _sectionFolioMap)
                 {
                     var sectionId = kv.Key;
@@ -784,7 +782,6 @@ img.resbtn:active { opacity: .6 !important; }
                             map[stepName] = globalIdx;
                             continue;
                         }
-                        // Fallback: find the first page file under this section dir matching the name
                         for (int i = 0; i < _pageFiles.Count; i++)
                         {
                             var dir = Path.GetFileName(Path.GetDirectoryName(_pageFiles[i]) ?? "");
@@ -1176,10 +1173,6 @@ img.resbtn:active { opacity: .6 !important; }
             }
         }
 
-        // ============================================================
-        // RESOURCE BUTTONS
-        // ============================================================
-
         private async Task<string> BuildResourceButtonsAsync(string pageDir, string nameWithoutExt)
         {
             try
@@ -1219,13 +1212,8 @@ img.resbtn:active { opacity: .6 !important; }
                     if (!double.TryParse(xStr, out double x)) continue;
                     if (!double.TryParse(yStr, out double y)) continue;
 
-                    // Two-pass decode
                     url = Uri.UnescapeDataString(Uri.UnescapeDataString(url));
                     desc = DecodeDesc(desc);
-
-                    // *** IMPORTANT *** We DO NOT resolve %RESOURCES% to a hard path here anymore.
-                    // We leave it as %RESOURCES% so the WebView bridge passes the token, 
-                    // and OnWebViewNavigating (in BookViewerPage) handles it.
 
                     string iconDataUri = "";
                     if (!string.IsNullOrEmpty(iconPath))
@@ -1310,7 +1298,6 @@ img.resbtn:active { opacity: .6 !important; }
                 tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
-                // Plain svgIcon/ at root and at page dir
                 combined = Path.GetFullPath(Path.Combine(_currentBookPath, "svgIcon", fname));
                 tried.Add(combined);
                 if (File.Exists(combined)) return combined;
@@ -1415,14 +1402,33 @@ img.resbtn:active { opacity: .6 !important; }
                 return null;
             }
 
-            string ToDataUri(string diskPath)
+            string ToAssetUri(string diskPath)
             {
                 if (_assetCache.TryGetValue(diskPath, out var cached)) return cached;
                 try
                 {
+                    var fi = new FileInfo(diskPath);
+                    if (!fi.Exists || fi.Length == 0) return null;
+
+                    if (!string.IsNullOrEmpty(_tempFolder))
+                    {
+                        Directory.CreateDirectory(_tempFolder);
+                        var ext = Path.GetExtension(diskPath);
+                        var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(diskPath));
+                        var safeName = $"{Convert.ToHexString(hashBytes)}{ext}";
+                        var tempFile = Path.Combine(_tempFolder, safeName);
+                        if (!File.Exists(tempFile))
+                            File.Copy(diskPath, tempFile, overwrite: true);
+
+                        var uri = new Uri(tempFile).AbsoluteUri;
+                        _assetCache[diskPath] = uri;
+                        return uri;
+                    }
+
+                    if (fi.Length > 256 * 1024) return null;
                     var bytes = File.ReadAllBytes(diskPath);
-                    var ext = Path.GetExtension(diskPath).ToLowerInvariant();
-                    var mime = ext switch
+                    var mimeExt = fi.Extension.ToLowerInvariant();
+                    var mime = mimeExt switch
                     {
                         ".svg" => "image/svg+xml",
                         ".png" => "image/png",
@@ -1433,9 +1439,9 @@ img.resbtn:active { opacity: .6 !important; }
                         ".ico" => "image/x-icon",
                         _ => "application/octet-stream"
                     };
-                    var uri = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-                    _assetCache[diskPath] = uri;
-                    return uri;
+                    var dataUri = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+                    _assetCache[diskPath] = dataUri;
+                    return dataUri;
                 }
                 catch { return null; }
             }
@@ -1443,12 +1449,11 @@ img.resbtn:active { opacity: .6 !important; }
             string Resolve(string raw)
             {
                 if (string.IsNullOrEmpty(raw)) return raw;
-                if (raw.StartsWith("data:") || raw.StartsWith("http") || raw.StartsWith("//"))
+                if (raw.StartsWith("data:") || raw.StartsWith("http") || raw.StartsWith("//") || raw.StartsWith("file://"))
                     return raw;
                 var disk = FindOnDisk(raw);
                 if (disk == null) return raw;
-                var uri = ToDataUri(disk);
-                return uri ?? raw;
+                return ToAssetUri(disk) ?? raw;
             }
 
             html = Regex.Replace(html, @"(\bsrc\s*=\s*"")([^""]+)("")", m => m.Groups[1].Value + Resolve(m.Groups[2].Value) + m.Groups[3].Value, RegexOptions.IgnoreCase);
