@@ -1,4 +1,4 @@
-name: Debug Builds
+name: Compile BookViewer
 
 on:
   workflow_dispatch:
@@ -140,7 +140,7 @@ jobs:
           if-no-files-found: error
 
   # ============================================================
-  # macOS (Mac Catalyst) — produces a .app bundle
+  # macOS (Mac Catalyst) — produces an ad-hoc signed .app bundle
   # ============================================================
   build-maccatalyst:
     name: Build macOS App (${{ inputs.release_build && 'Release' || 'Debug' }})
@@ -199,10 +199,11 @@ jobs:
             -p:CreatePackage=false \
             -o ./publish-maccatalyst
 
-      - name: Zip .app Bundle
+      - name: Ad-hoc Sign and Zip .app Bundle
         run: |
+          set -e
           APP_PATH=$(find ./bin/${{ inputs.release_build && 'Release' || 'Debug' }}/net9.0-maccatalyst/maccatalyst-x64 -maxdepth 1 -name "*.app" -type d | head -n 1)
-      
+
           if [ -z "$APP_PATH" ]; then
             echo "No .app bundle found. Contents of publish dir:"
             ls -la ./publish-maccatalyst/
@@ -210,13 +211,17 @@ jobs:
             find ./bin -name "*.app" -type d
             exit 1
           fi
-      
+
           echo "Found app at: $APP_PATH"
+          codesign --force --deep --sign - "$APP_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+
           APP_NAME=$(basename "$APP_PATH")
-      
+
           mkdir -p ./publish-maccatalyst
+          rm -rf "./publish-maccatalyst/$APP_NAME"
           cp -R "$APP_PATH" ./publish-maccatalyst/
-      
+
           cd ./publish-maccatalyst
           zip -r -y "BookViewer-macOS-${{ inputs.release_build && 'Release' || 'Debug' }}.zip" "$APP_NAME"
           ls -la
@@ -229,7 +234,7 @@ jobs:
           if-no-files-found: error
 
   build-windows:
-    name: Build Windows App (${{ inputs.release_build && 'Release' || 'Debug' }})
+    name: Build Windows x64 App (${{ inputs.release_build && 'Release' || 'Debug' }})
     runs-on: windows-latest
 
     steps:
@@ -268,7 +273,7 @@ jobs:
         run: |
           dotnet workload install maui-windows
 
-      - name: Build Windows App
+      - name: Build Windows x64 App
         run: |
           dotnet publish ./BookViewer.Maui.csproj `
             -f net9.0-windows10.0.19041.0 `
@@ -279,11 +284,69 @@ jobs:
             -p:GenerateAppInstallerFile=false `
             -o ./publish-windows
 
-      - name: Upload Windows Artifact
+      - name: Upload Windows x64 Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Windows-App-${{ inputs.release_build && 'Release' || 'Debug' }}
           path: ./publish-windows/**
+          if-no-files-found: error
+
+  build-windows-arm64:
+    name: Build Windows ARM64 App (${{ inputs.release_build && 'Release' || 'Debug' }})
+    runs-on: windows-latest
+
+    steps:
+      - name: Build Notes
+        if: ${{ inputs.release_notes != '' }}
+        shell: pwsh
+        env:
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### 📝 Build Notes"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ""
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $env:NOTES
+
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Create global.json
+        shell: pwsh
+        run: |
+          '{ "sdk": { "version": "9.0.100", "rollForward": "latestFeature" } }' | Out-File -Encoding utf8 global.json
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: NuGet Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Install Windows Workload
+        run: |
+          dotnet workload install maui-windows
+
+      - name: Build Windows ARM64 App
+        run: |
+          dotnet publish ./BookViewer.Maui.csproj `
+            -f net9.0-windows10.0.19041.0 `
+            -p:TargetFrameworks=net9.0-windows10.0.19041.0 `
+            -c ${{ inputs.release_build && 'Release' || 'Debug' }} `
+            -p:RuntimeIdentifierOverride=win10-arm64 `
+            -p:WindowsPackageType=None `
+            -p:GenerateAppInstallerFile=false `
+            -o ./publish-windows-arm64
+
+      - name: Upload Windows ARM64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-ARM64-App-${{ inputs.release_build && 'Release' || 'Debug' }}
+          path: ./publish-windows-arm64/**
           if-no-files-found: error
 
   # ============================================================
@@ -291,7 +354,7 @@ jobs:
   # ============================================================
   publish-release:
     name: Publish GitHub Release
-    needs: [build-android, build-ios, build-maccatalyst, build-windows]
+    needs: [build-android, build-ios, build-maccatalyst, build-windows, build-windows-arm64]
     if: ${{ inputs.release_build }}
     runs-on: ubuntu-latest
     permissions:
@@ -329,11 +392,17 @@ jobs:
           name: macOS-App-Release
           path: ./artifacts/macos
 
-      - name: Download Windows Artifact
+      - name: Download Windows x64 Artifact
         uses: actions/download-artifact@v4
         with:
           name: Windows-App-Release
           path: ./artifacts/windows
+
+      - name: Download Windows ARM64 Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Windows-ARM64-App-Release
+          path: ./artifacts/windows-arm64
 
       - name: Prepare Release Assets
         run: |
@@ -361,12 +430,18 @@ jobs:
             echo "Warning: No macOS zip found"
           fi
 
-          # Windows — zip the publish folder
+          # Windows x64 — zip the publish folder
           if [ -d ./artifacts/windows ] && [ "$(ls -A ./artifacts/windows)" ]; then
-            cd ./artifacts/windows
-            zip -r -y "$GITHUB_WORKSPACE/release-assets/BookViewer-Windows-Release.zip" .
+            (cd ./artifacts/windows && zip -r -y "$GITHUB_WORKSPACE/release-assets/BookViewer-Windows-x64-Release.zip" .)
           else
-            echo "Warning: Windows artifacts directory is empty or missing"
+            echo "Warning: Windows x64 artifacts directory is empty or missing"
+          fi
+
+          # Windows ARM64 — zip the publish folder
+          if [ -d ./artifacts/windows-arm64 ] && [ "$(ls -A ./artifacts/windows-arm64)" ]; then
+            (cd ./artifacts/windows-arm64 && zip -r -y "$GITHUB_WORKSPACE/release-assets/BookViewer-Windows-ARM64-Release.zip" .)
+          else
+            echo "Warning: Windows ARM64 artifacts directory is empty or missing"
           fi
 
           echo "Release assets:"
