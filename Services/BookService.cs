@@ -3,9 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 
@@ -28,6 +31,10 @@ namespace BookViewer
         private double _currentZoom = 1.0;
         private string _tempFolder = "";
         private string _lastFontCss = "";
+
+        private HttpListener _assetServer;
+        private CancellationTokenSource _assetServerCts;
+        private int _assetServerPort = 0;
 
         private bool _showTeacherNotes = false;
         private bool _showStudentAnswers = false;
@@ -581,7 +588,109 @@ img.resbtn:active { opacity: .6 !important; }
             return null;
         }
 
-        private string StageAssetToTempUri(string diskPath)
+        private static string GetMimeType(string ext)
+        {
+            return (ext ?? "").ToLowerInvariant() switch
+            {
+                ".svg" => "image/svg+xml",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".bmp" => "image/bmp",
+                ".ico" => "image/x-icon",
+                ".ttf" => "font/ttf",
+                ".otf" => "font/otf",
+                ".woff" => "font/woff",
+                ".woff2" => "font/woff2",
+                ".css" => "text/css",
+                ".js" => "application/javascript",
+                _ => "application/octet-stream"
+            };
+        }
+
+        private void EnsureAssetServerStarted()
+        {
+            if (_assetServer != null && _assetServer.IsListening && _assetServerPort > 0) return;
+
+            StopAssetServer();
+
+            int port;
+            using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                port = ((IPEndPoint)socket.LocalEndPoint).Port;
+            }
+
+            _assetServerPort = port;
+            _assetServerCts = new CancellationTokenSource();
+            _assetServer = new HttpListener();
+            _assetServer.Prefixes.Add($"http://127.0.0.1:{port}/");
+            _assetServer.Start();
+
+            var token = _assetServerCts.Token;
+            var listener = _assetServer;
+
+            _ = Task.Run(async () =>
+            {
+                while (!token.IsCancellationRequested && listener.IsListening)
+                {
+                    HttpListenerContext ctx = null;
+                    try
+                    {
+                        ctx = await listener.GetContextAsync();
+                    }
+                    catch
+                    {
+                        break;
+                    }
+
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var rel = Uri.UnescapeDataString(ctx.Request.Url?.AbsolutePath ?? "").TrimStart('/');
+                            var safeName = Path.GetFileName(rel);
+                            var filePath = (!string.IsNullOrEmpty(safeName) && !string.IsNullOrEmpty(_tempFolder))
+                                ? Path.Combine(_tempFolder, safeName)
+                                : "";
+
+                            ctx.Response.AddHeader("Access-Control-Allow-Origin", "*");
+                            ctx.Response.AddHeader("Cache-Control", "public, max-age=3600");
+
+                            if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
+                            {
+                                ctx.Response.StatusCode = 200;
+                                ctx.Response.ContentType = GetMimeType(Path.GetExtension(filePath));
+                                await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                                ctx.Response.ContentLength64 = fs.Length;
+                                await fs.CopyToAsync(ctx.Response.OutputStream);
+                            }
+                            else
+                            {
+                                ctx.Response.StatusCode = 404;
+                            }
+                        }
+                        catch { }
+                        finally
+                        {
+                            try { ctx.Response.Close(); } catch { }
+                        }
+                    });
+                }
+            }, token);
+        }
+
+        private void StopAssetServer()
+        {
+            try { _assetServerCts?.Cancel(); } catch { }
+            try { _assetServer?.Stop(); } catch { }
+            try { _assetServer?.Close(); } catch { }
+            _assetServer = null;
+            _assetServerPort = 0;
+        }
+
+        private string StageAssetToLocalHttpUri(string diskPath)
         {
             if (string.IsNullOrEmpty(diskPath)) return null;
             if (_assetCache.TryGetValue(diskPath, out var cached)) return cached;
@@ -590,29 +699,31 @@ img.resbtn:active { opacity: .6 !important; }
             {
                 if (!File.Exists(diskPath)) return null;
 
-                if (!string.IsNullOrEmpty(_tempFolder))
+                if (string.IsNullOrEmpty(_tempFolder))
                 {
-                    Directory.CreateDirectory(_tempFolder);
-                    var ext = Path.GetExtension(diskPath);
-                    var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(diskPath)));
-                    var stagedPath = Path.Combine(_tempFolder, $"{Convert.ToHexString(hashBytes)}{ext}");
-                    if (!File.Exists(stagedPath))
-                    {
-                        File.Copy(diskPath, stagedPath, overwrite: true);
-                    }
-                    var stagedUri = new Uri(stagedPath).AbsoluteUri;
-                    _assetCache[diskPath] = stagedUri;
-                    return stagedUri;
+                    _tempFolder = Path.Combine(FileSystem.CacheDirectory, "BookViewer", $"temp_{Guid.NewGuid().ToString().Substring(0, 8)}");
+                }
+                Directory.CreateDirectory(_tempFolder);
+                EnsureAssetServerStarted();
+
+                var ext = Path.GetExtension(diskPath);
+                var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(diskPath)));
+                var fileName = $"{Convert.ToHexString(hashBytes)}{ext}";
+                var stagedPath = Path.Combine(_tempFolder, fileName);
+
+                if (!File.Exists(stagedPath))
+                {
+                    File.Copy(diskPath, stagedPath, overwrite: true);
                 }
 
-                var fallbackUri = new Uri(Path.GetFullPath(diskPath)).AbsoluteUri;
-                _assetCache[diskPath] = fallbackUri;
-                return fallbackUri;
+                var url = $"http://127.0.0.1:{_assetServerPort}/{fileName}";
+                _assetCache[diskPath] = url;
+                return url;
             }
-            catch
+            catch (Exception ex)
             {
-                try { return new Uri(Path.GetFullPath(diskPath)).AbsoluteUri; }
-                catch { return null; }
+                Log($"StageAssetToLocalHttpUri error: {ex.Message}");
+                return null;
             }
         }
 
@@ -634,6 +745,7 @@ img.resbtn:active { opacity: .6 !important; }
         
                 _tempFolder = Path.Combine(FileSystem.CacheDirectory, "BookViewer", $"temp_{Guid.NewGuid().ToString().Substring(0, 8)}");
                 Directory.CreateDirectory(_tempFolder);
+                EnsureAssetServerStarted();
         
                 var bookXmlPath = Path.Combine(folderPath, "book.xml");
                 if (!File.Exists(bookXmlPath)) { OnStatusChanged?.Invoke(this, "book.xml not found"); return false; }
@@ -1251,7 +1363,7 @@ img.resbtn:active { opacity: .6 !important; }
                     {
                         var resolved = ResolveIconPath(iconPath, pageDir);
                         if (!string.IsNullOrEmpty(resolved))
-                            iconUri = StageAssetToTempUri(resolved) ?? "";
+                            iconUri = StageAssetToLocalHttpUri(resolved) ?? "";
                     }
 
                     if (string.IsNullOrEmpty(iconUri))
@@ -1409,7 +1521,7 @@ img.resbtn:active { opacity: .6 !important; }
                     return raw;
                 var disk = FindOnDisk(raw);
                 if (disk == null) return raw;
-                return StageAssetToTempUri(disk) ?? raw;
+                return StageAssetToLocalHttpUri(disk) ?? raw;
             }
 
             html = Regex.Replace(html, @"(\bsrc\s*=\s*"")([^""]+)("")", m => m.Groups[1].Value + Resolve(m.Groups[2].Value) + m.Groups[3].Value, RegexOptions.IgnoreCase);
@@ -1492,7 +1604,7 @@ img.resbtn:active { opacity: .6 !important; }
                         {
                             if (File.Exists(c))
                             {
-                                var stagedUri = StageAssetToTempUri(c);
+                                var stagedUri = StageAssetToLocalHttpUri(c);
                                 if (!string.IsNullOrEmpty(stagedUri))
                                     return "url('" + stagedUri + "')";
                             }
