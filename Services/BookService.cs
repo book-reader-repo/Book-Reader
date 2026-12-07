@@ -496,10 +496,6 @@ img.resbtn:active { opacity: .6 !important; }
         public bool ShowTeacherNotes => _showTeacherNotes;
         public bool ShowStudentAnswers => _showStudentAnswers;
 
-        /// <summary>
-        /// First-occurrence folio → step file. Folios can restart per unit/section, so
-        /// prefer GetSectionForFolio() / GetIndexForSectionFolio() for section-aware navigation.
-        /// </summary>
         public Dictionary<int, string> FolioToStepFile =>
             _folioToStepFiles.ToDictionary(kv => kv.Key, kv => kv.Value.FirstOrDefault() ?? "");
         public Dictionary<string, int> StepFileToIndex => _stepFileToIndex;
@@ -583,6 +579,41 @@ img.resbtn:active { opacity: .6 !important; }
                 if (m.Success && m.Value == unit) return kv.Value;
             }
             return null;
+        }
+
+        private string StageAssetToTempUri(string diskPath)
+        {
+            if (string.IsNullOrEmpty(diskPath)) return null;
+            if (_assetCache.TryGetValue(diskPath, out var cached)) return cached;
+
+            try
+            {
+                if (!File.Exists(diskPath)) return null;
+
+                if (!string.IsNullOrEmpty(_tempFolder))
+                {
+                    Directory.CreateDirectory(_tempFolder);
+                    var ext = Path.GetExtension(diskPath);
+                    var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(diskPath)));
+                    var stagedPath = Path.Combine(_tempFolder, $"{Convert.ToHexString(hashBytes)}{ext}");
+                    if (!File.Exists(stagedPath))
+                    {
+                        File.Copy(diskPath, stagedPath, overwrite: true);
+                    }
+                    var stagedUri = new Uri(stagedPath).AbsoluteUri;
+                    _assetCache[diskPath] = stagedUri;
+                    return stagedUri;
+                }
+
+                var fallbackUri = new Uri(Path.GetFullPath(diskPath)).AbsoluteUri;
+                _assetCache[diskPath] = fallbackUri;
+                return fallbackUri;
+            }
+            catch
+            {
+                try { return new Uri(Path.GetFullPath(diskPath)).AbsoluteUri; }
+                catch { return null; }
+            }
         }
 
         public async Task<bool> LoadBookAsync(string folderPath)
@@ -1215,18 +1246,18 @@ img.resbtn:active { opacity: .6 !important; }
                     url = Uri.UnescapeDataString(Uri.UnescapeDataString(url));
                     desc = DecodeDesc(desc);
 
-                    string iconDataUri = "";
+                    string iconUri = "";
                     if (!string.IsNullOrEmpty(iconPath))
                     {
                         var resolved = ResolveIconPath(iconPath, pageDir);
                         if (!string.IsNullOrEmpty(resolved))
-                            iconDataUri = ToIconDataUri(resolved);
+                            iconUri = StageAssetToTempUri(resolved) ?? "";
                     }
 
-                    if (string.IsNullOrEmpty(iconDataUri))
+                    if (string.IsNullOrEmpty(iconUri))
                     {
-                        iconDataUri = "data:image/svg+xml;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(
-                            "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='12' cy='12' r='10' fill='#0A84FF'/><path d='M8 12 L16 12 M12 8 L12 16' stroke='white' stroke-width='2'/></svg>"));
+                        iconUri = "data:image/svg+xml;utf8," + Uri.EscapeDataString(
+                            "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='12' cy='12' r='10' fill='#0A84FF'/><path d='M8 12 L16 12 M12 8 L12 16' stroke='white' stroke-width='2'/></svg>");
                     }
 
                     var safeUrl = System.Web.HttpUtility.HtmlAttributeEncode(url);
@@ -1234,7 +1265,7 @@ img.resbtn:active { opacity: .6 !important; }
                     safeDesc = safeDesc.Replace("\r", " ").Replace("\n", " ");
 
                     sb.Append("<img class='resbtn' ");
-                    sb.Append("src='").Append(iconDataUri).Append("' ");
+                    sb.Append("src='").Append(iconUri).Append("' ");
                     sb.Append("style='left:").Append(x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append("px;");
                     sb.Append("top:").Append(y.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append("px;' ");
                     sb.Append("data-url='").Append(safeUrl).Append("' ");
@@ -1280,30 +1311,23 @@ img.resbtn:active { opacity: .6 !important; }
                 var q = clean.IndexOfAny(new[] { '?', '#' });
                 if (q >= 0) clean = clean.Substring(0, q);
 
-                var tried = new List<string>();
                 var combined = Path.GetFullPath(Path.Combine(pageDir, clean));
-                tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
                 combined = Path.GetFullPath(Path.Combine(_currentBookPath, clean.TrimStart('.', '/')));
-                tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
                 var fname = Path.GetFileName(clean);
                 combined = Path.GetFullPath(Path.Combine(_currentBookPath, "images", fname));
-                tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
                 combined = Path.GetFullPath(Path.Combine(_currentBookPath, "images", "svgIcon", fname));
-                tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
                 combined = Path.GetFullPath(Path.Combine(_currentBookPath, "svgIcon", fname));
-                tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
                 combined = Path.GetFullPath(Path.Combine(pageDir, "..", "images", "svgIcon", fname));
-                tried.Add(combined);
                 if (File.Exists(combined)) return combined;
 
                 var up = pageDir;
@@ -1311,35 +1335,11 @@ img.resbtn:active { opacity: .6 !important; }
                 {
                     up = Path.GetDirectoryName(up) ?? up;
                     combined = Path.GetFullPath(Path.Combine(up, clean));
-                    tried.Add(combined);
                     if (File.Exists(combined)) return combined;
                 }
             }
             catch { }
             return null;
-        }
-
-        private string ToIconDataUri(string diskPath)
-        {
-            if (_assetCache.TryGetValue(diskPath, out var cached)) return cached;
-            try
-            {
-                var bytes = File.ReadAllBytes(diskPath);
-                var ext = Path.GetExtension(diskPath).ToLowerInvariant();
-                var mime = ext switch
-                {
-                    ".svg" => "image/svg+xml",
-                    ".png" => "image/png",
-                    ".jpg" or ".jpeg" => "image/jpeg",
-                    ".gif" => "image/gif",
-                    ".webp" => "image/webp",
-                    _ => "application/octet-stream"
-                };
-                var uri = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-                _assetCache[diskPath] = uri;
-                return uri;
-            }
-            catch { return null; }
         }
 
         private async Task<string> ReadIfExists(string path)
@@ -1402,50 +1402,6 @@ img.resbtn:active { opacity: .6 !important; }
                 return null;
             }
 
-            string ToAssetUri(string diskPath)
-            {
-                if (_assetCache.TryGetValue(diskPath, out var cached)) return cached;
-                try
-                {
-                    var fi = new FileInfo(diskPath);
-                    if (!fi.Exists || fi.Length == 0) return null;
-
-                    if (!string.IsNullOrEmpty(_tempFolder))
-                    {
-                        Directory.CreateDirectory(_tempFolder);
-                        var ext = Path.GetExtension(diskPath);
-                        var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(diskPath));
-                        var safeName = $"{Convert.ToHexString(hashBytes)}{ext}";
-                        var tempFile = Path.Combine(_tempFolder, safeName);
-                        if (!File.Exists(tempFile))
-                            File.Copy(diskPath, tempFile, overwrite: true);
-
-                        var uri = new Uri(tempFile).AbsoluteUri;
-                        _assetCache[diskPath] = uri;
-                        return uri;
-                    }
-
-                    if (fi.Length > 256 * 1024) return null;
-                    var bytes = File.ReadAllBytes(diskPath);
-                    var mimeExt = fi.Extension.ToLowerInvariant();
-                    var mime = mimeExt switch
-                    {
-                        ".svg" => "image/svg+xml",
-                        ".png" => "image/png",
-                        ".jpg" or ".jpeg" => "image/jpeg",
-                        ".gif" => "image/gif",
-                        ".webp" => "image/webp",
-                        ".bmp" => "image/bmp",
-                        ".ico" => "image/x-icon",
-                        _ => "application/octet-stream"
-                    };
-                    var dataUri = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-                    _assetCache[diskPath] = dataUri;
-                    return dataUri;
-                }
-                catch { return null; }
-            }
-
             string Resolve(string raw)
             {
                 if (string.IsNullOrEmpty(raw)) return raw;
@@ -1453,7 +1409,7 @@ img.resbtn:active { opacity: .6 !important; }
                     return raw;
                 var disk = FindOnDisk(raw);
                 if (disk == null) return raw;
-                return ToAssetUri(disk) ?? raw;
+                return StageAssetToTempUri(disk) ?? raw;
             }
 
             html = Regex.Replace(html, @"(\bsrc\s*=\s*"")([^""]+)("")", m => m.Groups[1].Value + Resolve(m.Groups[2].Value) + m.Groups[3].Value, RegexOptions.IgnoreCase);
@@ -1509,7 +1465,7 @@ img.resbtn:active { opacity: .6 !important; }
                     fontCss = Regex.Replace(fontCss, @"url\(\s*['""]?([^'"")\s]+)['""]?\s*\)", m =>
                     {
                         var raw = m.Groups[1].Value;
-                        if (raw.StartsWith("data:") || raw.StartsWith("http")) return m.Value;
+                        if (raw.StartsWith("data:") || raw.StartsWith("http") || raw.StartsWith("file://")) return m.Value;
                         var name = Path.GetFileName(raw.Replace('\\', '/'));
                         var q = name.IndexOfAny(new[] { '?', '#' });
                         if (q >= 0) name = name.Substring(0, q);
@@ -1536,27 +1492,9 @@ img.resbtn:active { opacity: .6 !important; }
                         {
                             if (File.Exists(c))
                             {
-                                try
-                                {
-                                    var bytes = File.ReadAllBytes(c);
-                                    var ext = Path.GetExtension(c).ToLowerInvariant();
-                                    var mime = ext switch
-                                    {
-                                        ".ttf" => "font/ttf",
-                                        ".otf" => "font/otf",
-                                        ".woff" => "font/woff",
-                                        ".woff2" => "font/woff2",
-                                        ".svg" => "image/svg+xml",
-                                        ".png" => "image/png",
-                                        ".jpg" or ".jpeg" => "image/jpeg",
-                                        ".gif" => "image/gif",
-                                        ".webp" => "image/webp",
-                                        _ => "application/octet-stream"
-                                    };
-                                    var uri = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-                                    return "url('" + uri + "')";
-                                }
-                                catch { }
+                                var stagedUri = StageAssetToTempUri(c);
+                                if (!string.IsNullOrEmpty(stagedUri))
+                                    return "url('" + stagedUri + "')";
                             }
                         }
                         return m.Value;
