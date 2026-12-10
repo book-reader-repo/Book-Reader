@@ -6,61 +6,58 @@
              x:Name="LibraryPageRoot"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+    <Grid RowDefinitions="Auto,*,Auto">
 
-        <!-- ================= TOP HEADER ================= -->
-        <Grid Grid.Row="0"
-              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="20,14,16,8"
-              ColumnDefinitions="*,Auto,Auto,Auto,Auto"
-              ColumnSpacing="6">
+        <!-- ================= EDITORIAL HEADER & SEARCH ================= -->
+        <VerticalStackLayout Grid.Row="0"
+                             Padding="20,16,20,12"
+                             Spacing="14">
 
-            <Label x:Name="TitleLabel"
-                   Grid.Column="0"
-                   Text="Library"
-                   Style="{StaticResource LargeTitle}"
-                   VerticalOptions="Center"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <HorizontalStackLayout Grid.Column="0" Spacing="10" VerticalOptions="Center">
+                    <Label x:Name="TitleLabel"
+                           Text="My Bookshelf"
+                           Style="{StaticResource LargeTitle}"
+                           VerticalOptions="Center"/>
 
-            <Button x:Name="SelectModeButton"
-                    Grid.Column="1"
-                    Text="Select"
-                    Clicked="OnToggleSelectModeClicked"
-                    Style="{StaticResource TextButton}"
-                    VerticalOptions="Center"/>
+                    <Border Padding="9,3"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
+                            VerticalOptions="Center">
+                        <Label x:Name="BookCountBadge"
+                               Text="0"
+                               FontSize="12"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
+                    </Border>
+                </HorizontalStackLayout>
 
-            <Button Grid.Column="2"
-                    Text="↻"
-                    Clicked="OnRefreshClicked"
-                    Style="{StaticResource IconButton}"
-                    ToolTipProperties.Text="Refresh"/>
+                <Button x:Name="AddBookButton"
+                        Grid.Column="1"
+                        Text="＋ Add Book"
+                        Clicked="OnDownloadClicked"
+                        Style="{StaticResource PrimaryPill}"
+                        VerticalOptions="Center"/>
 
-            <Button Grid.Column="3"
-                    Text="⇩"
-                    Clicked="OnBatchDownloadClicked"
-                    Style="{StaticResource IconButton}"
-                    ToolTipProperties.Text="Batch Download"/>
+                <Button x:Name="MoreActionsButton"
+                        Grid.Column="2"
+                        Text="•••"
+                        Clicked="OnMoreActionsClicked"
+                        Style="{StaticResource SoftIconButton}"
+                        FontSize="15"
+                        FontAttributes="Bold"
+                        VerticalOptions="Center"/>
+            </Grid>
 
-            <Button Grid.Column="4"
-                    Text="＋"
-                    Clicked="OnDownloadClicked"
-                    Style="{StaticResource IconButton}"
-                    FontAttributes="Bold"
-                    ToolTipProperties.Text="Download Book"/>
-        </Grid>
-
-        <!-- ================= SEARCH BAR ================= -->
-        <VerticalStackLayout Grid.Row="1"
-                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-                             Spacing="12">
-
-            <Border Margin="16,4,16,0"
-                    Padding="12,0"
-                    HeightRequest="42"
+            <!-- Pill Search Bar -->
+            <Border Padding="14,0"
+                    HeightRequest="44"
                     StrokeThickness="1"
                     Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                    StrokeShape="RoundRectangle 12">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+                    StrokeShape="RoundRectangle 14">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                     <Label Grid.Column="0"
                            Text="⌕"
                            FontSize="18"
@@ -69,7 +66,7 @@
 
                     <Entry x:Name="SearchEntry"
                            Grid.Column="1"
-                           Placeholder="Search by title or book ID..."
+                           Placeholder="Search bookshelf by title or ID..."
                            BackgroundColor="Transparent"
                            FontSize="15"
                            VerticalOptions="Center"
@@ -89,33 +86,99 @@
                             MinimumHeightRequest="28"/>
                 </Grid>
             </Border>
-
-            <BoxView Style="{StaticResource DividerLine}"/>
         </VerticalStackLayout>
 
-        <!-- ================= BOOK GRID ================= -->
+        <!-- ================= BOOKSHELF SCROLL AREA ================= -->
         <CollectionView x:Name="BooksCollection"
-                        Grid.Row="2"
-                        Margin="12,10,12,8"
+                        Grid.Row="1"
+                        Margin="14,0,14,0"
                         SelectionMode="None">
+
+            <!-- CONTINUE READING SPOTLIGHT HEADER -->
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="6,2,6,14" Spacing="14">
+
+                    <Border x:Name="ContinueReadingCard"
+                            IsVisible="False"
+                            Padding="14"
+                            Style="{StaticResource DeskCard}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnContinueReadingTapped"/>
+                        </Border.GestureRecognizers>
+
+                        <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="14">
+                            <!-- Mini Tactile Cover -->
+                            <Border Grid.Column="0"
+                                    Padding="0"
+                                    HeightRequest="88"
+                                    WidthRequest="64"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
+                                    StrokeShape="RoundRectangle 8"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}">
+                                <Grid>
+                                    <Image x:Name="ContinueCoverImage" Aspect="AspectFill"/>
+                                    <!-- Book Spine Crease -->
+                                    <BoxView WidthRequest="4"
+                                             HorizontalOptions="Start"
+                                             BackgroundColor="#33000000"/>
+                                </Grid>
+                            </Border>
+
+                            <VerticalStackLayout Grid.Column="1"
+                                                 VerticalOptions="Center"
+                                                 Spacing="4">
+                                <Label Text="CONTINUE READING"
+                                       FontSize="10"
+                                       FontAttributes="Bold"
+                                       CharacterSpacing="0.9"
+                                       TextColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
+
+                                <Label x:Name="ContinueTitleLabel"
+                                       Text=""
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       LineBreakMode="TailTruncation"
+                                       MaxLines="2"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
+
+                                <Label x:Name="ContinueSubtitleLabel"
+                                       Text=""
+                                       Style="{StaticResource Caption}"/>
+                            </VerticalStackLayout>
+
+                            <Button Grid.Column="2"
+                                    Text="Resume"
+                                    Clicked="OnContinueReadingClicked"
+                                    Style="{StaticResource PrimaryPill}"
+                                    VerticalOptions="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <Label Text="ALL VOLUMES"
+                           Style="{StaticResource SectionHeader}"
+                           Margin="2,4,0,0"/>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical"
                                  Span="{OnIdiom Phone=2, Tablet=4, Default=5}"
                                  HorizontalItemSpacing="14"
-                                 VerticalItemSpacing="18"/>
+                                 VerticalItemSpacing="16"/>
             </CollectionView.ItemsLayout>
 
             <CollectionView.EmptyView>
                 <VerticalStackLayout VerticalOptions="Center"
                                      HorizontalOptions="Center"
-                                     Spacing="8"
-                                     Padding="32">
-                    <Label Text="No Books Found"
-                           FontSize="18"
+                                     Spacing="10"
+                                     Padding="36">
+                    <Label Text="Your Bookshelf is Empty"
+                           FontSize="19"
                            FontAttributes="Bold"
                            HorizontalTextAlignment="Center"
                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-                    <Label Text="Tap ＋ in the top corner to download a book."
+                    <Label Text="Tap ＋ Add Book above to download your first interactive textbook."
                            Style="{StaticResource Caption}"
                            FontSize="14"
                            HorizontalTextAlignment="Center"/>
@@ -124,109 +187,135 @@
 
             <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <VerticalStackLayout Spacing="8" Padding="2">
-                        <VerticalStackLayout.GestureRecognizers>
+                    <Border Padding="10"
+                            StrokeThickness="1.5"
+                            Stroke="{Binding SelectionBorderColor}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+                            StrokeShape="RoundRectangle 16">
+                        <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnBookTapped"/>
-                        </VerticalStackLayout.GestureRecognizers>
+                        </Border.GestureRecognizers>
 
-                        <VerticalStackLayout.Behaviors>
+                        <Border.Behaviors>
                             <behaviors:LongPressBehavior
                                 CommandParameter="{Binding .}"
                                 LongPressed="OnBookLongPressed"/>
-                        </VerticalStackLayout.Behaviors>
+                        </Border.Behaviors>
 
-                        <Grid HeightRequest="205">
-                            <Border Padding="0"
-                                    StrokeShape="RoundRectangle 10"
-                                    StrokeThickness="2"
-                                    Stroke="{Binding SelectionBorderColor}"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                                    HeightRequest="205"
-                                    InputTransparent="True">
-                                <Image Source="{Binding CoverImageSource}"
-                                       Aspect="AspectFill"
-                                       InputTransparent="True"/>
-                            </Border>
+                        <VerticalStackLayout Spacing="10">
+                            <!-- Tactile Book Cover with Left Spine Shadow -->
+                            <Grid HeightRequest="195">
+                                <Border Padding="0"
+                                        StrokeShape="RoundRectangle 10"
+                                        StrokeThickness="1"
+                                        Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                                        HeightRequest="195"
+                                        InputTransparent="True">
+                                    <Grid>
+                                        <Image Source="{Binding CoverImageSource}"
+                                               Aspect="AspectFill"
+                                               InputTransparent="True"/>
 
-                            <Border HorizontalOptions="End"
-                                    VerticalOptions="Start"
-                                    Margin="8"
-                                    WidthRequest="26"
-                                    HeightRequest="26"
-                                    Padding="0"
-                                    StrokeShape="RoundRectangle 13"
-                                    StrokeThickness="1.5"
-                                    Stroke="White"
-                                    BackgroundColor="{Binding SelectionBadgeColor}"
-                                    IsVisible="{Binding IsSelectionBadgeVisible}"
-                                    InputTransparent="True">
-                                <Label Text="{Binding SelectionBadgeText}"
-                                       TextColor="White"
-                                       FontSize="13"
+                                        <!-- Realistic Spine Hinge Overlay -->
+                                        <HorizontalStackLayout HorizontalOptions="Start" InputTransparent="True">
+                                            <BoxView WidthRequest="5" BackgroundColor="#38000000"/>
+                                            <BoxView WidthRequest="1.5" BackgroundColor="#44FFFFFF"/>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Multi-Select Check Badge -->
+                                <Border HorizontalOptions="End"
+                                        VerticalOptions="Start"
+                                        Margin="8"
+                                        WidthRequest="26"
+                                        HeightRequest="26"
+                                        Padding="0"
+                                        StrokeShape="RoundRectangle 13"
+                                        StrokeThickness="1.5"
+                                        Stroke="White"
+                                        BackgroundColor="{Binding SelectionBadgeColor}"
+                                        IsVisible="{Binding IsSelectionBadgeVisible}"
+                                        InputTransparent="True">
+                                    <Label Text="{Binding SelectionBadgeText}"
+                                           TextColor="White"
+                                           FontSize="13"
+                                           FontAttributes="Bold"
+                                           HorizontalTextAlignment="Center"
+                                           VerticalTextAlignment="Center"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Book Metadata -->
+                            <VerticalStackLayout Spacing="4" Padding="2,0">
+                                <Label Text="{Binding DisplayName}"
+                                       FontSize="14"
                                        FontAttributes="Bold"
-                                       HorizontalTextAlignment="Center"
-                                       VerticalTextAlignment="Center"/>
-                            </Border>
-                        </Grid>
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                       LineBreakMode="TailTruncation"
+                                       MaxLines="2"
+                                       InputTransparent="True"/>
 
-                        <VerticalStackLayout Spacing="2" Padding="2,0">
-                            <Label Text="{Binding DisplayName}"
-                                   FontSize="13"
-                                   FontAttributes="Bold"
-                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                                   HorizontalTextAlignment="Center"
-                                   LineBreakMode="TailTruncation"
-                                   MaxLines="2"
-                                   InputTransparent="True"/>
-
-                            <Label Text="{Binding BookIdLabel}"
-                                   Style="{StaticResource Caption}"
-                                   FontSize="11"
-                                   HorizontalTextAlignment="Center"
-                                   InputTransparent="True"/>
+                                <HorizontalStackLayout Spacing="6" InputTransparent="True">
+                                    <Border Padding="7,2"
+                                            StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 6"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}">
+                                        <Label Text="{Binding BookIdLabel}"
+                                               Style="{StaticResource Caption}"
+                                               FontAttributes="Bold"
+                                               FontSize="11"/>
+                                    </Border>
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
                         </VerticalStackLayout>
-                    </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
 
-        <!-- ================= SELECTION ACTION BAR ================= -->
+        <!-- ================= FLOATING SELECTION DOCK ================= -->
         <Border x:Name="SelectionActionBar"
-                Grid.Row="3"
+                Grid.Row="1"
                 IsVisible="False"
-                Margin="16,6"
+                VerticalOptions="End"
+                HorizontalOptions="Center"
+                Margin="16,0,16,14"
                 Padding="16,10"
-                Style="{StaticResource CardBorder}">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                Style="{StaticResource StudioDock}">
+            <HorizontalStackLayout Spacing="10">
                 <Label x:Name="SelectionCountLabel"
-                       Grid.Column="0"
                        Text="0 selected"
                        Style="{StaticResource Body}"
                        VerticalOptions="Center"
-                       FontAttributes="Bold"/>
+                       FontAttributes="Bold"
+                       Margin="4,0,6,0"/>
 
                 <Button x:Name="ExportSelectedButton"
-                        Grid.Column="1"
                         Text="Export PDF"
                         Style="{StaticResource PrimaryPill}"
                         Clicked="OnExportSelectedClicked"/>
 
                 <Button x:Name="DeleteSelectedButton"
-                        Grid.Column="2"
                         Text="Delete"
                         Style="{StaticResource DangerPill}"
                         Clicked="OnDeleteSelectedClicked"/>
-            </Grid>
+
+                <Button Text="Done"
+                        Style="{StaticResource TintedChip}"
+                        Clicked="OnExitSelectModeClicked"/>
+            </HorizontalStackLayout>
         </Border>
 
-        <!-- ================= STATUS FOOTER ================= -->
-        <VerticalStackLayout Grid.Row="4"
+        <!-- ================= COMPACT STATUS FOOTER ================= -->
+        <VerticalStackLayout Grid.Row="2"
                              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
             <BoxView Style="{StaticResource DividerLine}"/>
             <Label x:Name="StatusLabel"
-                   Text=""
+                   Text="Ready"
                    Style="{StaticResource Caption}"
-                   Margin="20,8"
+                   Margin="20,7"
                    LineBreakMode="TailTruncation"/>
         </VerticalStackLayout>
     </Grid>
