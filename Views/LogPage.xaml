@@ -9,36 +9,41 @@
         <!-- ================= NAV BAR ================= -->
         <VerticalStackLayout Grid.Row="0"
                              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
-            <Grid Padding="8,8" ColumnDefinitions="Auto,*,Auto">
+            <Grid Padding="8,8,12,8" ColumnDefinitions="Auto,*,Auto">
                 <Button Grid.Column="0"
                         Text="‹"
                         Clicked="OnCloseClicked"
                         Style="{StaticResource IconButton}"
                         FontSize="26"/>
                 <Label Grid.Column="1"
-                       Text="Diagnostics Log"
+                       Text="Diagnostics Console"
                        Style="{StaticResource NavTitle}"
                        HorizontalTextAlignment="Center"/>
                 <Button Grid.Column="2"
-                        Text="Copy"
+                        Text="Copy Log"
                         Clicked="OnCopyClicked"
-                        Style="{StaticResource TextButton}"/>
+                        Style="{StaticResource PrimaryPill}"/>
             </Grid>
             <BoxView Style="{StaticResource DividerLine}"/>
         </VerticalStackLayout>
 
-        <!-- ================= PATH CAPTION ================= -->
-        <Label Grid.Row="1"
-               x:Name="PathLabel"
-               Style="{StaticResource Caption}"
-               Margin="16,12,16,6"
-               LineBreakMode="CharacterWrap"
-               FontSize="11"/>
+        <!-- ================= FILE PATH PILL ================= -->
+        <Border Grid.Row="1"
+                Margin="16,12,16,6"
+                Padding="12,8"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 10"
+                BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}">
+            <Label x:Name="PathLabel"
+                   Style="{StaticResource Caption}"
+                   LineBreakMode="CharacterWrap"
+                   FontSize="11"/>
+        </Border>
 
         <!-- ================= LOG CARD ================= -->
         <Border Grid.Row="2"
-                Margin="16,4,16,20"
-                Padding="12"
+                Margin="16,6,16,20"
+                Padding="14"
                 Style="{StaticResource CardBorder}">
             <ScrollView Orientation="Both">
                 <Label x:Name="LogLabel"
