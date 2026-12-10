@@ -1,16 +1,17 @@
 using BookViewer.Models;
-using Microsoft.Maui.Controls;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.Maui.Controls;
 
 namespace BookViewer.Views
 {
     public partial class TocPage : ContentPage
     {
-        public class UnitRow
+        public class UnitItemDisplay
         {
-            public string IndexLabel { get; set; } = "";
+            public string IndexBadge { get; set; } = "";
             public string Title { get; set; } = "";
             public UnitData Unit { get; set; } = null!;
         }
@@ -26,35 +27,33 @@ namespace BookViewer.Views
             _bookData = bookData;
 
             TitleLabel.Text = bookData.Title ?? "";
-            BookIdBadge.Text = string.IsNullOrEmpty(bookData.BookId)
-                ? Path.GetFileName(bookFolder)
-                : $"#{bookData.BookId}";
+            BookIdBadge.Text = string.IsNullOrEmpty(bookData.BookId) ? "TEXTBOOK" : $"BOOK #{bookData.BookId}";
+            SectionHeaderLabel.Text = "UNITS & CHAPTERS";
 
             var cover = FindCoverImage(bookFolder, bookData.BookId);
             BookCoverImage.Source = !string.IsNullOrEmpty(cover) && File.Exists(cover)
                 ? ImageSource.FromFile(cover)
                 : (ImageSource)"appicon.png";
 
-            var rows = new List<UnitRow>();
-            if (bookData.Units != null)
+            var items = new List<UnitItemDisplay>();
+            for (int i = 0; i < bookData.Units.Count; i++)
             {
-                for (int i = 0; i < bookData.Units.Count; i++)
+                var u = bookData.Units[i];
+                items.Add(new UnitItemDisplay
                 {
-                    rows.Add(new UnitRow
-                    {
-                        IndexLabel = $"{i + 1:D2}",
-                        Title = bookData.Units[i].Title,
-                        Unit = bookData.Units[i]
-                    });
-                }
+                    IndexBadge = (i + 1).ToString("D2"),
+                    Title = u.Title,
+                    Unit = u
+                });
             }
 
-            UnitCountBadge.Text = rows.Count == 1 ? "1 Unit" : $"{rows.Count} Units";
-            UnitsCollection.ItemsSource = rows;
+            UnitCountLabel.Text = items.Count == 1 ? "1 unit available" : $"{items.Count} units available";
+            UnitsCollection.ItemsSource = items;
         }
 
-        private static string? FindCoverImage(string dir, string bookId)
+        private string? FindCoverImage(string dir, string bookId)
         {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
             var candidates = new[]
             {
                 Path.Combine(dir, $"{bookId}.png"),
@@ -66,16 +65,16 @@ namespace BookViewer.Views
             return candidates.FirstOrDefault(File.Exists);
         }
 
-        private async void OnBackTapped(object sender, System.EventArgs e)
+        private async void OnBackTapped(object sender, EventArgs e)
         {
             await Navigation.PopAsync();
         }
 
-        private async void OnUnitTapped(object sender, System.EventArgs e)
+        private async void OnUnitTapped(object sender, TappedEventArgs e)
         {
-            if ((sender as BindableObject)?.BindingContext is UnitRow row && row.Unit != null)
+            if ((sender as BindableObject)?.BindingContext is UnitItemDisplay item && item.Unit != null)
             {
-                var unitPage = new UnitPage(_bookFolder, _bookData, row.Unit);
+                var unitPage = new UnitPage(_bookFolder, _bookData, item.Unit);
                 await Navigation.PushAsync(unitPage);
             }
         }
