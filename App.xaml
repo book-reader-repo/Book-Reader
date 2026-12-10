@@ -4,9 +4,12 @@
              x:Class="BookViewer.App">
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
             <!-- ================= COLOR TOKENS ================= -->
-            <!-- Archival Paper (Light) & Midnight Desk (Dark) -->
             <Color x:Key="Canvas">#F7F4EE</Color>
             <Color x:Key="CanvasDark">#121316</Color>
 
@@ -19,7 +22,6 @@
             <Color x:Key="Hairline">#E2DDD3</Color>
             <Color x:Key="HairlineDark">#2E3138</Color>
 
-            <!-- Accents: Terracotta & Botanical Sage -->
             <Color x:Key="Accent">#C85A32</Color>
             <Color x:Key="AccentDark">#E87A54</Color>
 
@@ -32,7 +34,6 @@
             <Color x:Key="StudySoft">#E0EFE8</Color>
             <Color x:Key="StudySoftDark">#1E332A</Color>
 
-            <!-- Ink Typography Colors -->
             <Color x:Key="TextPrimary">#1C1B18</Color>
             <Color x:Key="TextPrimaryDark">#F2EFE9</Color>
 
