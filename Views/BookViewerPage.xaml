@@ -6,173 +6,50 @@
 
     <Grid>
 
-        <!-- ============ MAIN LAYOUT ============ -->
-        <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <!-- ============ MAIN STUDIO LAYOUT ============ -->
+        <Grid RowDefinitions="Auto,*,Auto">
 
-            <!-- NAV BAR -->
-            <Grid Grid.Row="0"
-                  BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-                  Padding="8,8,12,4"
-                  ColumnDefinitions="Auto,*,Auto">
-
-                <Button Grid.Column="0"
-                        Text="‹"
-                        Clicked="OnBackClicked"
-                        Style="{StaticResource IconButton}"
-                        FontSize="26"
-                        Margin="4,0,0,0"/>
-
-                <Label x:Name="BookTitleLabel"
-                       Grid.Column="1"
-                       Text=""
-                       Style="{StaticResource NavTitle}"
-                       HorizontalTextAlignment="Center"
-                       LineBreakMode="TailTruncation"/>
-
-                <!-- Compact Page Pill in Top-Right -->
-                <Border Grid.Column="2"
-                        Padding="10,4"
-                        StrokeThickness="1"
-                        Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
-                        BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                        StrokeShape="RoundRectangle 12"
-                        VerticalOptions="Center">
-                    <Label x:Name="PageInfoLabel"
-                           Text="0 / 0"
-                           Style="{StaticResource Caption}"
-                           FontAttributes="Bold"
-                           FontSize="12"
-                           HorizontalTextAlignment="Center"
-                           VerticalTextAlignment="Center"/>
-                </Border>
-            </Grid>
-
-            <!-- TOOLBAR -->
-            <VerticalStackLayout Grid.Row="1"
+            <!-- MINIMAL TOP HEADER -->
+            <VerticalStackLayout x:Name="TopChromeBar"
+                                 Grid.Row="0"
                                  BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
-                <ScrollView Orientation="Horizontal"
-                            HorizontalScrollBarVisibility="Never">
-                    <HorizontalStackLayout Padding="14,4,14,10" Spacing="8">
+                <Grid Padding="8,8,10,8" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
+                    <Button Grid.Column="0"
+                            Text="‹"
+                            Clicked="OnBackClicked"
+                            Style="{StaticResource IconButton}"
+                            FontSize="26"
+                            Margin="4,0,0,0"/>
 
-                        <!-- Page Stepper Pill -->
-                        <Border StrokeShape="RoundRectangle 17"
-                                StrokeThickness="1"
-                                Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                                Padding="2,0"
-                                HeightRequest="34"
-                                VerticalOptions="Center">
-                            <HorizontalStackLayout Spacing="2">
-                                <Button x:Name="PrevButton"
-                                        Text="‹"
-                                        Clicked="OnPrevClicked"
-                                        BackgroundColor="Transparent"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                                        FontSize="20"
-                                        WidthRequest="34"
-                                        HeightRequest="30"
-                                        MinimumWidthRequest="34"
-                                        MinimumHeightRequest="30"
-                                        Padding="0"
-                                        CornerRadius="15"
-                                        IsEnabled="False"/>
-                                <BoxView Style="{StaticResource VerticalDivider}" HeightRequest="16"/>
-                                <Button x:Name="NextButton"
-                                        Text="›"
-                                        Clicked="OnNextClicked"
-                                        BackgroundColor="Transparent"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                                        FontSize="20"
-                                        WidthRequest="34"
-                                        HeightRequest="30"
-                                        MinimumWidthRequest="34"
-                                        MinimumHeightRequest="30"
-                                        Padding="0"
-                                        CornerRadius="15"
-                                        IsEnabled="False"/>
-                            </HorizontalStackLayout>
-                        </Border>
+                    <Label x:Name="BookTitleLabel"
+                           Grid.Column="1"
+                           Text=""
+                           Style="{StaticResource NavTitle}"
+                           HorizontalTextAlignment="Center"
+                           LineBreakMode="TailTruncation"/>
 
-                        <BoxView Style="{StaticResource VerticalDivider}" Margin="2,0"/>
+                    <Button x:Name="GridButton"
+                            Grid.Column="2"
+                            Text="⊞"
+                            Clicked="OnGridClicked"
+                            Style="{StaticResource IconButton}"
+                            FontSize="19"
+                            IsEnabled="False"
+                            ToolTipProperties.Text="All Pages"/>
 
-                        <!-- Study Overlays -->
-                        <Button x:Name="TeacherNotesButton" Text="✎ Notes" Clicked="OnTeacherNotesClicked"
-                                Style="{StaticResource TintedChip}" IsEnabled="False"/>
-                        <Button x:Name="StudentAnswersButton" Text="✓ Answers" Clicked="OnStudentAnswersClicked"
-                                Style="{StaticResource TintedChip}" IsEnabled="False"/>
-
-                        <BoxView Style="{StaticResource VerticalDivider}" Margin="2,0"/>
-
-                        <!-- Layout & Navigation -->
-                        <Button x:Name="GridButton" Text="⊞ Pages" Clicked="OnGridClicked"
-                                Style="{StaticResource TintedChip}" IsEnabled="False"/>
-                        <Button x:Name="SideBySideButton" Text="▯ 1 Page" Clicked="OnSideBySideClicked"
-                                Style="{StaticResource TintedChip}" IsEnabled="False"/>
-
-                        <BoxView Style="{StaticResource VerticalDivider}" Margin="2,0"/>
-
-                        <!-- Zoom Pill -->
-                        <Border StrokeShape="RoundRectangle 17"
-                                StrokeThickness="1"
-                                Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                                Padding="2,0"
-                                HeightRequest="34"
-                                VerticalOptions="Center">
-                            <HorizontalStackLayout Spacing="0">
-                                <Button x:Name="ZoomOutButton"
-                                        Text="−"
-                                        Clicked="OnZoomOutClicked"
-                                        BackgroundColor="Transparent"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                                        FontSize="17"
-                                        WidthRequest="30"
-                                        HeightRequest="30"
-                                        MinimumWidthRequest="30"
-                                        MinimumHeightRequest="30"
-                                        Padding="0"
-                                        CornerRadius="15"/>
-                                <Label x:Name="ZoomLabel"
-                                       Text="1.0x"
-                                       Style="{StaticResource Caption}"
-                                       FontAttributes="Bold"
-                                       WidthRequest="42"
-                                       FontSize="12"
-                                       HorizontalTextAlignment="Center"
-                                       VerticalTextAlignment="Center"/>
-                                <Button x:Name="ZoomInButton"
-                                        Text="+"
-                                        Clicked="OnZoomInClicked"
-                                        BackgroundColor="Transparent"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                                        FontSize="17"
-                                        WidthRequest="30"
-                                        HeightRequest="30"
-                                        MinimumWidthRequest="30"
-                                        MinimumHeightRequest="30"
-                                        Padding="0"
-                                        CornerRadius="15"/>
-                            </HorizontalStackLayout>
-                        </Border>
-
-                        <BoxView Style="{StaticResource VerticalDivider}" Margin="2,0"/>
-
-                        <!-- Utilities -->
-                        <Button x:Name="ExportPdfButton" Text="⇪ PDF" Clicked="OnExportPdfClicked"
-                                Style="{StaticResource TintedChip}" IsEnabled="False"/>
-                        <Button x:Name="DecryptButton" Text="🔓 Decrypt" Clicked="OnDecryptClicked"
-                                Style="{StaticResource TintedChip}" IsEnabled="False"/>
-                        <Button x:Name="LogButton" Text="ⓘ Log" Clicked="OnLogClicked"
-                                Style="{StaticResource TintedChip}"/>
-
-                    </HorizontalStackLayout>
-                </ScrollView>
-
+                    <Button x:Name="FocusToggleButton"
+                            Grid.Column="3"
+                            Text="⤢"
+                            Clicked="OnToggleFocusModeClicked"
+                            Style="{StaticResource IconButton}"
+                            FontSize="16"
+                            ToolTipProperties.Text="Toggle Distraction-Free Mode"/>
+                </Grid>
                 <BoxView Style="{StaticResource DividerLine}"/>
             </VerticalStackLayout>
 
-            <!-- CONTENT -->
-            <Grid Grid.Row="2"
+            <!-- READING CANVAS -->
+            <Grid Grid.Row="1"
                   BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="LeftColumn" Width="*"/>
@@ -181,21 +58,170 @@
 
                 <WebView x:Name="ContentWebView" Grid.Column="0"/>
                 <WebView x:Name="NextPageWebView" Grid.Column="1" IsVisible="False"/>
+
+                <!-- FLOATING BOTTOM STUDIO DOCK -->
+                <Border x:Name="FloatingStudioDock"
+                        Grid.ColumnSpan="2"
+                        HorizontalOptions="Center"
+                        VerticalOptions="End"
+                        Margin="14,0,14,14"
+                        Padding="10,8"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+                        StrokeShape="RoundRectangle 22">
+                    <Border.Shadow>
+                        <Shadow Brush="#33000000" Offset="0,6" Radius="16" Opacity="0.35"/>
+                    </Border.Shadow>
+
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                        <HorizontalStackLayout Spacing="8">
+
+                            <!-- 1. Page Stepper Pill -->
+                            <Border StrokeShape="RoundRectangle 16"
+                                    StrokeThickness="0"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                                    Padding="4,0"
+                                    HeightRequest="34"
+                                    VerticalOptions="Center">
+                                <HorizontalStackLayout Spacing="4">
+                                    <Button x:Name="PrevButton"
+                                            Text="‹"
+                                            Clicked="OnPrevClicked"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                            FontSize="20"
+                                            WidthRequest="30"
+                                            HeightRequest="30"
+                                            MinimumWidthRequest="30"
+                                            MinimumHeightRequest="30"
+                                            Padding="0"
+                                            CornerRadius="15"
+                                            IsEnabled="False"/>
+
+                                    <Label x:Name="PageInfoLabel"
+                                           Text="0 / 0"
+                                           Style="{StaticResource Caption}"
+                                           FontAttributes="Bold"
+                                           FontSize="12"
+                                           Padding="4,0"
+                                           HorizontalTextAlignment="Center"
+                                           VerticalTextAlignment="Center"/>
+
+                                    <Button x:Name="NextButton"
+                                            Text="›"
+                                            Clicked="OnNextClicked"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                            FontSize="20"
+                                            WidthRequest="30"
+                                            HeightRequest="30"
+                                            MinimumWidthRequest="30"
+                                            MinimumHeightRequest="30"
+                                            Padding="0"
+                                            CornerRadius="15"
+                                            IsEnabled="False"/>
+                                </HorizontalStackLayout>
+                            </Border>
+
+                            <!-- 2. Study Overlays (Notes & Answers) -->
+                            <Button x:Name="TeacherNotesButton"
+                                    Text="✎ Notes"
+                                    Clicked="OnTeacherNotesClicked"
+                                    Style="{StaticResource TintedChip}"
+                                    IsEnabled="False"/>
+
+                            <Button x:Name="StudentAnswersButton"
+                                    Text="✓ Answers"
+                                    Clicked="OnStudentAnswersClicked"
+                                    Style="{StaticResource TintedChip}"
+                                    IsEnabled="False"/>
+
+                            <!-- 3. Spread Mode -->
+                            <Button x:Name="SideBySideButton"
+                                    Text="▯ 1 Page"
+                                    Clicked="OnSideBySideClicked"
+                                    Style="{StaticResource TintedChip}"
+                                    IsEnabled="False"/>
+
+                            <!-- 4. Zoom Stepper Pill -->
+                            <Border StrokeShape="RoundRectangle 16"
+                                    StrokeThickness="0"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                                    Padding="2,0"
+                                    HeightRequest="34"
+                                    VerticalOptions="Center">
+                                <HorizontalStackLayout Spacing="0">
+                                    <Button x:Name="ZoomOutButton"
+                                            Text="−"
+                                            Clicked="OnZoomOutClicked"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                            FontSize="17"
+                                            WidthRequest="28"
+                                            HeightRequest="30"
+                                            MinimumWidthRequest="28"
+                                            MinimumHeightRequest="30"
+                                            Padding="0"
+                                            CornerRadius="15"/>
+                                    <Label x:Name="ZoomLabel"
+                                           Text="1.0x"
+                                           Style="{StaticResource Caption}"
+                                           FontAttributes="Bold"
+                                           WidthRequest="40"
+                                           FontSize="12"
+                                           HorizontalTextAlignment="Center"
+                                           VerticalTextAlignment="Center"/>
+                                    <Button x:Name="ZoomInButton"
+                                            Text="+"
+                                            Clicked="OnZoomInClicked"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                            FontSize="17"
+                                            WidthRequest="28"
+                                            HeightRequest="30"
+                                            MinimumWidthRequest="28"
+                                            MinimumHeightRequest="30"
+                                            Padding="0"
+                                            CornerRadius="15"/>
+                                </HorizontalStackLayout>
+                            </Border>
+
+                            <!-- 5. Studio Tools Overflow Pill -->
+                            <Button x:Name="StudioToolsButton"
+                                    Text="Tools ▾"
+                                    Clicked="OnStudioToolsClicked"
+                                    Style="{StaticResource TintedChip}"/>
+                        </HorizontalStackLayout>
+                    </ScrollView>
+                </Border>
+
+                <!-- Restore Dock Pill when in Fullscreen Focus Mode -->
+                <Button x:Name="RestoreDockButton"
+                        Grid.ColumnSpan="2"
+                        Text="Show Controls"
+                        IsVisible="False"
+                        Clicked="OnToggleFocusModeClicked"
+                        Style="{StaticResource PrimaryPill}"
+                        HorizontalOptions="End"
+                        VerticalOptions="End"
+                        Margin="16"/>
             </Grid>
 
-            <!-- STATUS -->
-            <VerticalStackLayout Grid.Row="3"
+            <!-- SUBTLE STATUS BAR -->
+            <VerticalStackLayout x:Name="BottomStatusBar"
+                                 Grid.Row="2"
                                  BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
                 <BoxView Style="{StaticResource DividerLine}"/>
                 <Label x:Name="StatusLabel"
                        Text=""
                        Style="{StaticResource Caption}"
-                       Margin="20,7"
+                       Margin="18,6"
                        LineBreakMode="TailTruncation"/>
             </VerticalStackLayout>
         </Grid>
 
-        <!-- ============ ASSESSMENT OVERLAY (hidden by default) ============ -->
+        <!-- ============ ASSESSMENT OVERLAY ============ -->
         <Grid x:Name="AssessmentOverlay"
               IsVisible="False"
               BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}"
