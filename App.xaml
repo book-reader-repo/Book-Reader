@@ -46,7 +46,7 @@
             <Color x:Key="TextSecondary">#736E65</Color>
             <Color x:Key="TextSecondaryDark">#96928A</Color>
 
-            <!-- ================= SURFACES & DIVIDERS ================= -->
+            <!-- ================= SURFACES, CARDS & DOCKS ================= -->
             <Style x:Key="CardBorder" TargetType="Border">
                 <Setter Property="BackgroundColor"
                         Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
@@ -54,6 +54,19 @@
                         Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
                 <Setter Property="StrokeThickness" Value="1"/>
                 <Setter Property="StrokeShape" Value="RoundRectangle 14"/>
+            </Style>
+
+            <Style x:Key="DeskCard" TargetType="Border" BasedOn="{StaticResource CardBorder}">
+                <Setter Property="StrokeShape" Value="RoundRectangle 16"/>
+            </Style>
+
+            <Style x:Key="StudioDock" TargetType="Border">
+                <Setter Property="BackgroundColor"
+                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
+                <Setter Property="Stroke"
+                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
+                <Setter Property="StrokeThickness" Value="1"/>
+                <Setter Property="StrokeShape" Value="RoundRectangle 22"/>
             </Style>
 
             <Style x:Key="DividerLine" TargetType="BoxView">
