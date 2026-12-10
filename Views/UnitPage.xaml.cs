@@ -185,16 +185,16 @@ namespace BookViewer.Views
         private void OnContentsTabClicked(object sender, EventArgs e)
         {
             _isResourcesTabActive = false;
-            ContentsView.IsVisible = true;
-            ResourcesView.IsVisible = false;
+            SectionsCollection.IsVisible = true;
+            ResourcesCollection.IsVisible = false;
             UpdateTabVisuals();
         }
 
         private void OnResourcesTabClicked(object sender, EventArgs e)
         {
             _isResourcesTabActive = true;
-            ContentsView.IsVisible = false;
-            ResourcesView.IsVisible = true;
+            SectionsCollection.IsVisible = false;
+            ResourcesCollection.IsVisible = true;
             UpdateTabVisuals();
         }
 
