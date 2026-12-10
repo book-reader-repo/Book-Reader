@@ -8,12 +8,12 @@
 
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
 
-        <!-- ================= TOP BAR ================= -->
+        <!-- ================= TOP HEADER ================= -->
         <Grid Grid.Row="0"
               BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="20,12"
+              Padding="20,14,16,8"
               ColumnDefinitions="*,Auto,Auto,Auto,Auto"
-              ColumnSpacing="4">
+              ColumnSpacing="6">
 
             <Label x:Name="TitleLabel"
                    Grid.Column="0"
@@ -25,64 +25,78 @@
                     Grid.Column="1"
                     Text="Select"
                     Clicked="OnToggleSelectModeClicked"
-                    Style="{StaticResource IconButton}"
-                    FontSize="14"/>
+                    Style="{StaticResource TextButton}"
+                    VerticalOptions="Center"/>
 
             <Button Grid.Column="2"
                     Text="↻"
                     Clicked="OnRefreshClicked"
-                    Style="{StaticResource IconButton}"/>
+                    Style="{StaticResource IconButton}"
+                    ToolTipProperties.Text="Refresh"/>
 
             <Button Grid.Column="3"
                     Text="⇩"
                     Clicked="OnBatchDownloadClicked"
-                    Style="{StaticResource IconButton}"/>
+                    Style="{StaticResource IconButton}"
+                    ToolTipProperties.Text="Batch Download"/>
 
             <Button Grid.Column="4"
                     Text="＋"
                     Clicked="OnDownloadClicked"
                     Style="{StaticResource IconButton}"
-                    FontAttributes="Bold"/>
+                    FontAttributes="Bold"
+                    ToolTipProperties.Text="Download Book"/>
         </Grid>
 
-        <!-- ================= SEARCH ================= -->
-        <Grid Grid.Row="1"
-              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="20,4,20,12"
-              ColumnDefinitions="Auto,*,Auto"
-              ColumnSpacing="6">
+        <!-- ================= SEARCH BAR ================= -->
+        <VerticalStackLayout Grid.Row="1"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+                             Spacing="12">
 
-            <Label Grid.Column="0"
-                   Text="🔍"
-                   FontSize="15"
-                   VerticalOptions="Center"
-                   Opacity="0.5"/>
+            <Border Margin="16,4,16,0"
+                    Padding="12,0"
+                    HeightRequest="42"
+                    StrokeThickness="1"
+                    Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                    StrokeShape="RoundRectangle 12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Label Grid.Column="0"
+                           Text="⌕"
+                           FontSize="18"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                           VerticalOptions="Center"/>
 
-            <Entry x:Name="SearchEntry"
-                   Grid.Column="1"
-                   Placeholder="Search"
-                   BackgroundColor="Transparent"
-                   FontSize="16"
-                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                   PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                   TextChanged="OnSearchTextChanged"/>
+                    <Entry x:Name="SearchEntry"
+                           Grid.Column="1"
+                           Placeholder="Search by title or book ID..."
+                           BackgroundColor="Transparent"
+                           FontSize="15"
+                           VerticalOptions="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                           PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                           TextChanged="OnSearchTextChanged"/>
 
-            <Button Grid.Column="2"
-                    Text="✕"
-                    Clicked="OnClearSearchClicked"
-                    Style="{StaticResource IconButton}"
-                    FontSize="14"
-                    Opacity="0.5"
-                    WidthRequest="28"
-                    HeightRequest="28"
-                    MinimumWidthRequest="28"
-                    MinimumHeightRequest="28"/>
-        </Grid>
+                    <Button Grid.Column="2"
+                            Text="✕"
+                            Clicked="OnClearSearchClicked"
+                            Style="{StaticResource IconButton}"
+                            FontSize="13"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                            WidthRequest="28"
+                            HeightRequest="28"
+                            MinimumWidthRequest="28"
+                            MinimumHeightRequest="28"/>
+                </Grid>
+            </Border>
+
+            <BoxView Style="{StaticResource DividerLine}"/>
+        </VerticalStackLayout>
 
         <!-- ================= BOOK GRID ================= -->
         <CollectionView x:Name="BooksCollection"
                         Grid.Row="2"
-                        Margin="12,8,12,12"
+                        Margin="12,10,12,8"
                         SelectionMode="None">
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical"
@@ -91,9 +105,26 @@
                                  VerticalItemSpacing="18"/>
             </CollectionView.ItemsLayout>
 
+            <CollectionView.EmptyView>
+                <VerticalStackLayout VerticalOptions="Center"
+                                     HorizontalOptions="Center"
+                                     Spacing="8"
+                                     Padding="32">
+                    <Label Text="No Books Found"
+                           FontSize="18"
+                           FontAttributes="Bold"
+                           HorizontalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
+                    <Label Text="Tap ＋ in the top corner to download a book."
+                           Style="{StaticResource Caption}"
+                           FontSize="14"
+                           HorizontalTextAlignment="Center"/>
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+
             <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <VerticalStackLayout Spacing="6" Padding="4">
+                    <VerticalStackLayout Spacing="8" Padding="2">
                         <VerticalStackLayout.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnBookTapped"/>
                         </VerticalStackLayout.GestureRecognizers>
@@ -104,88 +135,99 @@
                                 LongPressed="OnBookLongPressed"/>
                         </VerticalStackLayout.Behaviors>
 
-                        <Grid HeightRequest="180">
-                            <Frame Padding="0"
-                                   CornerRadius="6"
-                                   HasShadow="False"
-                                   BorderColor="{Binding SelectionBorderColor}"
-                                   BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                                   HeightRequest="180"
-                                   IsClippedToBounds="True"
-                                   InputTransparent="True">
+                        <Grid HeightRequest="205">
+                            <Border Padding="0"
+                                    StrokeShape="RoundRectangle 10"
+                                    StrokeThickness="2"
+                                    Stroke="{Binding SelectionBorderColor}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                                    HeightRequest="205"
+                                    InputTransparent="True">
                                 <Image Source="{Binding CoverImageSource}"
                                        Aspect="AspectFill"
                                        InputTransparent="True"/>
-                            </Frame>
+                            </Border>
 
                             <Border HorizontalOptions="End"
                                     VerticalOptions="Start"
-                                    Margin="6"
-                                    Padding="6,2"
-                                    StrokeShape="RoundRectangle 12"
+                                    Margin="8"
+                                    WidthRequest="26"
+                                    HeightRequest="26"
+                                    Padding="0"
+                                    StrokeShape="RoundRectangle 13"
+                                    StrokeThickness="1.5"
+                                    Stroke="White"
                                     BackgroundColor="{Binding SelectionBadgeColor}"
                                     IsVisible="{Binding IsSelectionBadgeVisible}"
                                     InputTransparent="True">
                                 <Label Text="{Binding SelectionBadgeText}"
                                        TextColor="White"
-                                       FontSize="12"
-                                       FontAttributes="Bold"/>
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       HorizontalTextAlignment="Center"
+                                       VerticalTextAlignment="Center"/>
                             </Border>
                         </Grid>
 
-                        <Label Text="{Binding DisplayName}"
-                               FontSize="13"
-                               FontAttributes="None"
-                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                               HorizontalTextAlignment="Center"
-                               LineBreakMode="TailTruncation"
-                               MaxLines="2"
-                               InputTransparent="True"/>
+                        <VerticalStackLayout Spacing="2" Padding="2,0">
+                            <Label Text="{Binding DisplayName}"
+                                   FontSize="13"
+                                   FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                   HorizontalTextAlignment="Center"
+                                   LineBreakMode="TailTruncation"
+                                   MaxLines="2"
+                                   InputTransparent="True"/>
 
-                        <Label Text="{Binding BookIdLabel}"
-                               Style="{StaticResource Caption}"
-                               FontSize="11"
-                               HorizontalTextAlignment="Center"
-                               InputTransparent="True"/>
+                            <Label Text="{Binding BookIdLabel}"
+                                   Style="{StaticResource Caption}"
+                                   FontSize="11"
+                                   HorizontalTextAlignment="Center"
+                                   InputTransparent="True"/>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
 
         <!-- ================= SELECTION ACTION BAR ================= -->
-        <Grid x:Name="SelectionActionBar"
-              Grid.Row="3"
-              IsVisible="False"
-              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="16,8"
-              ColumnDefinitions="*,Auto,Auto"
-              ColumnSpacing="10">
+        <Border x:Name="SelectionActionBar"
+                Grid.Row="3"
+                IsVisible="False"
+                Margin="16,6"
+                Padding="16,10"
+                Style="{StaticResource CardBorder}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <Label x:Name="SelectionCountLabel"
+                       Grid.Column="0"
+                       Text="0 selected"
+                       Style="{StaticResource Body}"
+                       VerticalOptions="Center"
+                       FontAttributes="Bold"/>
 
-            <Label x:Name="SelectionCountLabel"
-                   Grid.Column="0"
-                   Text="0 selected"
-                   VerticalOptions="Center"
-                   FontAttributes="Bold"/>
+                <Button x:Name="ExportSelectedButton"
+                        Grid.Column="1"
+                        Text="Export PDF"
+                        Style="{StaticResource PrimaryPill}"
+                        Clicked="OnExportSelectedClicked"/>
 
-            <Button x:Name="ExportSelectedButton"
-                    Grid.Column="1"
-                    Text="Export PDF"
-                    Clicked="OnExportSelectedClicked"/>
+                <Button x:Name="DeleteSelectedButton"
+                        Grid.Column="2"
+                        Text="Delete"
+                        Style="{StaticResource DangerPill}"
+                        Clicked="OnDeleteSelectedClicked"/>
+            </Grid>
+        </Border>
 
-            <Button x:Name="DeleteSelectedButton"
-                    Grid.Column="2"
-                    Text="Delete"
-                    Clicked="OnDeleteSelectedClicked"/>
-        </Grid>
-
-        <!-- ================= STATUS ================= -->
-        <Grid Grid.Row="4"
-              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="20,8">
+        <!-- ================= STATUS FOOTER ================= -->
+        <VerticalStackLayout Grid.Row="4"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <BoxView Style="{StaticResource DividerLine}"/>
             <Label x:Name="StatusLabel"
                    Text=""
                    Style="{StaticResource Caption}"
+                   Margin="20,8"
                    LineBreakMode="TailTruncation"/>
-        </Grid>
+        </VerticalStackLayout>
     </Grid>
 </ContentPage>
