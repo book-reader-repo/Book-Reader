@@ -18,7 +18,7 @@
                         Margin="4,0,0,0"/>
 
                 <Label Grid.Column="1"
-                       Text="Pages"
+                       Text="Page Overview"
                        Style="{StaticResource NavTitle}"
                        HorizontalTextAlignment="Center"/>
 
@@ -30,13 +30,13 @@
         <!-- ================= PAGE GRID ================= -->
         <CollectionView x:Name="PagesCollection"
                         Grid.Row="1"
-                        Margin="12,10"
+                        Margin="14,12"
                         SelectionMode="None">
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical"
                                  Span="{OnIdiom Phone=2, Tablet=4, Default=5}"
-                                 HorizontalItemSpacing="12"
-                                 VerticalItemSpacing="14"/>
+                                 HorizontalItemSpacing="14"
+                                 VerticalItemSpacing="16"/>
             </CollectionView.ItemsLayout>
 
             <CollectionView.ItemTemplate>
@@ -46,17 +46,35 @@
                             <TapGestureRecognizer Tapped="OnPageTapped"/>
                         </VerticalStackLayout.GestureRecognizers>
 
-                        <Border Padding="0"
-                                StrokeShape="RoundRectangle 10"
-                                StrokeThickness="1"
-                                Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-                                HeightRequest="260">
-                            <Image Source="{Binding ThumbnailSource}"
-                                   Aspect="AspectFill"/>
-                        </Border>
+                        <Grid HeightRequest="255">
+                            <Border Padding="0"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="2"
+                                    Stroke="{Binding BorderStroke}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+                                    HeightRequest="255">
+                                <Image Source="{Binding ThumbnailSource}"
+                                       Aspect="AspectFill"/>
+                            </Border>
 
-                        <Label Text="{Binding PageNumber}"
+                            <!-- "Current" Badge on Active Page -->
+                            <Border IsVisible="{Binding IsCurrent}"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="End"
+                                    Margin="0,0,0,10"
+                                    Padding="10,4"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}">
+                                <Label Text="CURRENT"
+                                       FontSize="10"
+                                       FontAttributes="Bold"
+                                       CharacterSpacing="0.5"
+                                       TextColor="White"/>
+                            </Border>
+                        </Grid>
+
+                        <Label Text="{Binding PageNumber, StringFormat='Page {0}'}"
                                Style="{StaticResource Caption}"
                                FontAttributes="Bold"
                                FontSize="12"
@@ -73,7 +91,7 @@
             <Label x:Name="StatusText"
                    Text=""
                    Style="{StaticResource Caption}"
-                   Margin="20,7"
+                   Margin="20,8"
                    LineBreakMode="TailTruncation"/>
         </VerticalStackLayout>
     </Grid>
