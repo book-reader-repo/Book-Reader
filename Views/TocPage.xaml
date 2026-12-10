@@ -6,141 +6,142 @@
 
     <Grid RowDefinitions="Auto,*">
 
-        <!-- ================= MINIMAL NAV BAR ================= -->
-        <Grid Grid.Row="0"
-              Padding="12,10,16,6"
-              ColumnDefinitions="Auto,*,Auto">
-            <Button Grid.Column="0"
-                    Text="‹"
-                    Clicked="OnBackTapped"
-                    Style="{StaticResource SoftIconButton}"
-                    FontSize="24"/>
+        <!-- ================= NAV BAR ================= -->
+        <VerticalStackLayout Grid.Row="0"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <Grid Padding="8,8" ColumnDefinitions="Auto,*,Auto">
+                <Button Grid.Column="0"
+                        Text="‹"
+                        Clicked="OnBackTapped"
+                        Style="{StaticResource IconButton}"
+                        FontSize="26"
+                        Margin="4,0,0,0"/>
 
-            <Label Grid.Column="1"
-                   Text="Book Overview"
-                   Style="{StaticResource NavTitle}"
-                   HorizontalTextAlignment="Center"/>
+                <Label Text="Table of Contents"
+                       Grid.Column="1"
+                       Style="{StaticResource NavTitle}"
+                       HorizontalTextAlignment="Center"/>
 
-            <BoxView Grid.Column="2" WidthRequest="38" BackgroundColor="Transparent"/>
-        </Grid>
+                <BoxView Grid.Column="2" WidthRequest="42" BackgroundColor="Transparent"/>
+            </Grid>
+            <BoxView Style="{StaticResource DividerLine}"/>
+        </VerticalStackLayout>
 
-        <!-- ================= SCROLLABLE OVERVIEW ================= -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="16,8,16,32" Spacing="18">
+        <!-- ================= CONTENT ================= -->
+        <CollectionView x:Name="UnitsCollection"
+                        Grid.Row="1"
+                        Margin="16,0"
+                        SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="10"/>
+            </CollectionView.ItemsLayout>
 
-                <!-- BOOK HERO CARD -->
-                <Border Padding="16" Style="{StaticResource DeskCard}">
-                    <Grid ColumnDefinitions="82,*" ColumnSpacing="16">
-                        <Border Grid.Column="0"
-                                Padding="0"
-                                HeightRequest="114"
-                                WidthRequest="82"
-                                StrokeThickness="1"
-                                Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
-                                StrokeShape="RoundRectangle 10"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}">
-                            <Grid>
-                                <Image x:Name="BookCoverImage" Aspect="AspectFill"/>
-                                <BoxView WidthRequest="5"
-                                         HorizontalOptions="Start"
-                                         BackgroundColor="#38000000"/>
-                            </Grid>
-                        </Border>
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="0,16,0,12" Spacing="16">
+                    <!-- Book Hero Overview Card -->
+                    <Border Padding="16" Style="{StaticResource CardBorder}">
+                        <Grid ColumnDefinitions="76,*" ColumnSpacing="16">
+                            <Border Grid.Column="0"
+                                    WidthRequest="76"
+                                    HeightRequest="104"
+                                    Padding="0"
+                                    StrokeShape="RoundRectangle 8"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}">
+                                <Grid>
+                                    <Image x:Name="BookCoverImage"
+                                           Aspect="AspectFill"/>
+                                    <BoxView WidthRequest="4"
+                                             HorizontalOptions="Start"
+                                             BackgroundColor="#26000000"/>
+                                </Grid>
+                            </Border>
 
-                        <VerticalStackLayout Grid.Column="1"
-                                             VerticalOptions="Center"
-                                             Spacing="8">
-                            <HorizontalStackLayout Spacing="8">
-                                <Border Padding="8,3"
+                            <VerticalStackLayout Grid.Column="1"
+                                                 VerticalOptions="Center"
+                                                 Spacing="6">
+                                <Border HorizontalOptions="Start"
+                                        Padding="8,3"
                                         StrokeThickness="0"
-                                        StrokeShape="RoundRectangle 8"
+                                        StrokeShape="RoundRectangle 6"
                                         BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}">
                                     <Label x:Name="BookIdBadge"
-                                           Text="#0"
+                                           Text="BOOK"
                                            FontSize="11"
                                            FontAttributes="Bold"
                                            TextColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
                                 </Border>
 
-                                <Border Padding="8,3"
-                                        StrokeThickness="0"
-                                        StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}">
-                                    <Label x:Name="UnitCountBadge"
-                                           Text="0 Units"
-                                           Style="{StaticResource Caption}"
-                                           FontAttributes="Bold"
-                                           FontSize="11"/>
-                                </Border>
-                            </HorizontalStackLayout>
+                                <Label x:Name="TitleLabel"
+                                       Text=""
+                                       FontSize="19"
+                                       FontAttributes="Bold"
+                                       LineBreakMode="TailTruncation"
+                                       MaxLines="2"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
 
-                            <Label x:Name="TitleLabel"
-                                   Text=""
-                                   FontSize="20"
-                                   FontAttributes="Bold"
-                                   LineBreakMode="TailTruncation"
-                                   MaxLines="3"
-                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-                        </VerticalStackLayout>
-                    </Grid>
-                </Border>
+                                <Label x:Name="UnitCountLabel"
+                                       Text=""
+                                       Style="{StaticResource Caption}"
+                                       FontSize="13"/>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
 
-                <!-- SECTION HEADER -->
-                <Label x:Name="SectionHeaderLabel"
-                       Text="TABLE OF CONTENTS"
-                       Style="{StaticResource SectionHeader}"
-                       Margin="4,2,0,-6"/>
+                    <Label x:Name="SectionHeaderLabel"
+                           Text="UNITS &amp; CHAPTERS"
+                           Style="{StaticResource SectionHeader}"
+                           Margin="4,4,4,0"/>
+                </VerticalStackLayout>
+            </CollectionView.Header>
 
-                <!-- NUMBERED UNIT CARDS -->
-                <CollectionView x:Name="UnitsCollection"
-                                SelectionMode="None">
-                    <CollectionView.ItemsLayout>
-                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="10"/>
-                    </CollectionView.ItemsLayout>
+            <CollectionView.Footer>
+                <BoxView HeightRequest="28" BackgroundColor="Transparent"/>
+            </CollectionView.Footer>
 
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate>
-                            <Border Padding="14,14" Style="{StaticResource DeskCard}">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnUnitTapped"/>
-                                </Border.GestureRecognizers>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Padding="14,14" Style="{StaticResource CardBorder}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnUnitTapped"/>
+                        </Border.GestureRecognizers>
 
-                                <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="14">
-                                    <!-- Unit Number Pill -->
-                                    <Border Grid.Column="0"
-                                            WidthRequest="40"
-                                            HeightRequest="40"
-                                            Padding="0"
-                                            StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 12"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
-                                            VerticalOptions="Center">
-                                        <Label Text="{Binding IndexLabel}"
-                                               FontSize="14"
-                                               FontAttributes="Bold"
-                                               TextColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"
-                                               HorizontalTextAlignment="Center"
-                                               VerticalTextAlignment="Center"/>
-                                    </Border>
-
-                                    <Label Grid.Column="1"
-                                           Text="{Binding Title}"
-                                           Style="{StaticResource Body}"
-                                           FontSize="16"
-                                           FontAttributes="Bold"
-                                           VerticalTextAlignment="Center"/>
-
-                                    <Label Grid.Column="2"
-                                           Text="›"
-                                           FontSize="22"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                                           VerticalTextAlignment="Center"/>
-                                </Grid>
+                        <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="14">
+                            <Border Grid.Column="0"
+                                    WidthRequest="42"
+                                    HeightRequest="42"
+                                    Padding="0"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 11"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
+                                    VerticalOptions="Center">
+                                <Label Text="{Binding IndexBadge}"
+                                       FontSize="14"
+                                       FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"
+                                       HorizontalTextAlignment="Center"
+                                       VerticalTextAlignment="Center"/>
                             </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </VerticalStackLayout>
-        </ScrollView>
+
+                            <Label Grid.Column="1"
+                                   Text="{Binding Title}"
+                                   Style="{StaticResource Body}"
+                                   FontSize="15"
+                                   FontAttributes="Bold"
+                                   VerticalTextAlignment="Center"
+                                   LineBreakMode="TailTruncation"
+                                   MaxLines="2"/>
+
+                            <Label Grid.Column="2"
+                                   Text="›"
+                                   FontSize="22"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                   VerticalTextAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
     </Grid>
 </ContentPage>
