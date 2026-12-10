@@ -109,7 +109,7 @@
         <Grid Grid.Row="3">
             <BoxView Style="{StaticResource DividerLine}" VerticalOptions="Start"/>
 
-            <!-- LESSONS & SECTIONS LIST (Direct CollectionView — no ScrollView wrapper) -->
+            <!-- LESSONS & SECTIONS LIST -->
             <CollectionView x:Name="SectionsCollection"
                             IsVisible="True"
                             Margin="16,14,16,0"
@@ -130,7 +130,6 @@
                             </Border.GestureRecognizers>
 
                             <Grid ColumnDefinitions="5,*,Auto" ColumnSpacing="14">
-                                <!-- Terracotta Left Accent Bar -->
                                 <BoxView Grid.Column="0"
                                          BackgroundColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
 
@@ -160,7 +159,7 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
 
-            <!-- MEDIA & RESOURCES LIST (Direct CollectionView — no ScrollView wrapper) -->
+            <!-- MEDIA & RESOURCES LIST -->
             <CollectionView x:Name="ResourcesCollection"
                             IsVisible="False"
                             Margin="16,14,16,0"
@@ -225,4 +224,8 @@
                             </Grid>
                         </Border>
                     </DataTemplate>
-                </CollectionView.Item
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+    </Grid>
+</ContentPage>
