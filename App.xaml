@@ -133,6 +133,21 @@
                 <Setter Property="CornerRadius" Value="20"/>
             </Style>
 
+            <Style x:Key="SoftIconButton" TargetType="Button">
+                <Setter Property="BackgroundColor"
+                        Value="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"/>
+                <Setter Property="TextColor"
+                        Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
+                <Setter Property="FontSize" Value="16"/>
+                <Setter Property="FontAttributes" Value="Bold"/>
+                <Setter Property="WidthRequest" Value="36"/>
+                <Setter Property="HeightRequest" Value="36"/>
+                <Setter Property="MinimumWidthRequest" Value="36"/>
+                <Setter Property="MinimumHeightRequest" Value="36"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="CornerRadius" Value="18"/>
+            </Style>
+
             <Style x:Key="TextButton" TargetType="Button">
                 <Setter Property="BackgroundColor" Value="Transparent"/>
                 <Setter Property="TextColor"
@@ -169,6 +184,8 @@
                 <Setter Property="CornerRadius" Value="18"/>
             </Style>
 
+            <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource SecondaryPill}"/>
+
             <Style x:Key="DangerPill" TargetType="Button">
                 <Setter Property="BackgroundColor"
                         Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}"/>
@@ -180,6 +197,8 @@
                 <Setter Property="Padding" Value="14,0"/>
                 <Setter Property="CornerRadius" Value="18"/>
             </Style>
+
+            <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource DangerPill}"/>
 
             <Style x:Key="TintedChip" TargetType="Button">
                 <Setter Property="BackgroundColor"
