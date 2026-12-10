@@ -11,6 +11,13 @@ namespace BookViewer.Views
 {
     public partial class UnitPage : ContentPage
     {
+        private bool _isResourcesTabActive = false;
+    
+        // Add inside UnitPage constructor after LoadResources():
+        UpdateTabVisuals();
+        if (Application.Current != null)
+            Application.Current.RequestedThemeChanged += OnAppThemeChanged;
+            
         private readonly string _bookFolder;
         private readonly BookData _bookData;
         private readonly UnitData _unit;
@@ -173,36 +180,40 @@ namespace BookViewer.Views
             };
         }
         
+        private void OnAppThemeChanged(object? sender, AppThemeChangedEventArgs e)
+            => Dispatcher.Dispatch(UpdateTabVisuals);
+        
         private void OnContentsTabClicked(object sender, EventArgs e)
         {
+            _isResourcesTabActive = false;
             ContentsView.IsVisible = true;
             ResourcesView.IsVisible = false;
-        
-            bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        
-            ContentsTab.BackgroundColor = dark ? Color.FromArgb("#48484A") : Colors.White;
-            ContentsTab.TextColor = dark ? Colors.White : Colors.Black;
-            ContentsTab.FontAttributes = FontAttributes.Bold;
-        
-            ResourcesTab.BackgroundColor = Colors.Transparent;
-            ResourcesTab.TextColor = dark ? Color.FromArgb("#98989D") : Color.FromArgb("#8E8E93");
-            ResourcesTab.FontAttributes = FontAttributes.None;
+            UpdateTabVisuals();
         }
         
         private void OnResourcesTabClicked(object sender, EventArgs e)
         {
+            _isResourcesTabActive = true;
             ContentsView.IsVisible = false;
             ResourcesView.IsVisible = true;
+            UpdateTabVisuals();
+        }
         
+        private void UpdateTabVisuals()
+        {
             bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
         
-            ContentsTab.BackgroundColor = Colors.Transparent;
-            ContentsTab.TextColor = dark ? Color.FromArgb("#98989D") : Color.FromArgb("#8E8E93");
-            ContentsTab.FontAttributes = FontAttributes.None;
+            var activeBg = dark ? Color.FromArgb("#3A3A40") : Colors.White;
+            var activeText = dark ? Color.FromArgb("#F5F5F7") : Color.FromArgb("#111114");
+            var inactiveText = dark ? Color.FromArgb("#9898A0") : Color.FromArgb("#6E6E77");
         
-            ResourcesTab.BackgroundColor = dark ? Color.FromArgb("#48484A") : Colors.White;
-            ResourcesTab.TextColor = dark ? Colors.White : Colors.Black;
-            ResourcesTab.FontAttributes = FontAttributes.Bold;
+            ContentsTab.BackgroundColor = !_isResourcesTabActive ? activeBg : Colors.Transparent;
+            ContentsTab.TextColor = !_isResourcesTabActive ? activeText : inactiveText;
+            ContentsTab.FontAttributes = !_isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
+        
+            ResourcesTab.BackgroundColor = _isResourcesTabActive ? activeBg : Colors.Transparent;
+            ResourcesTab.TextColor = _isResourcesTabActive ? activeText : inactiveText;
+            ResourcesTab.FontAttributes = _isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
         }
 
         private async void OnBackClicked(object sender, EventArgs e)
