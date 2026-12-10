@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Maui.Controls;
 
@@ -74,6 +73,7 @@ namespace BookViewer.Views
             _unit = unit;
 
             UnitTitleLabel.Text = unit.Title;
+            BannerOverlayTitle.Text = unit.Title;
 
             LoadBanner();
             LoadSections();
@@ -92,7 +92,6 @@ namespace BookViewer.Views
             try
             {
                 var unitsDir = Path.Combine(_bookFolder, "units");
-
                 string bannerPath = null;
 
                 if (Directory.Exists(unitsDir))
@@ -130,6 +129,7 @@ namespace BookViewer.Views
         {
             var sections = _bookData.GetSectionsForUnit(_unit.Id);
             SectionsCollection.ItemsSource = sections;
+            ContentsTabLabel.Text = $"Lessons & Sections ({sections?.Count ?? 0})";
         }
 
         private void LoadResources()
@@ -140,6 +140,7 @@ namespace BookViewer.Views
             if (sections == null || sections.Count == 0)
             {
                 ResourcesCollection.ItemsSource = _allResources;
+                ResourcesTabLabel.Text = "Media & Resources (0)";
                 return;
             }
 
@@ -165,6 +166,7 @@ namespace BookViewer.Views
                 .ToList();
 
             ResourcesCollection.ItemsSource = sorted;
+            ResourcesTabLabel.Text = $"Media & Resources ({sorted.Count})";
         }
 
         private string GetIconForType(string type)
@@ -200,17 +202,17 @@ namespace BookViewer.Views
         {
             bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
 
-            var activeBg = dark ? Color.FromArgb("#3A3A40") : Colors.White;
-            var activeText = dark ? Color.FromArgb("#F5F5F7") : Color.FromArgb("#111114");
-            var inactiveText = dark ? Color.FromArgb("#9898A0") : Color.FromArgb("#6E6E77");
+            var accent = dark ? Color.FromArgb("#E87A54") : Color.FromArgb("#C85A32");
+            var activeText = dark ? Color.FromArgb("#F2EFE9") : Color.FromArgb("#1C1B18");
+            var inactiveText = dark ? Color.FromArgb("#96928A") : Color.FromArgb("#736E65");
 
-            ContentsTab.BackgroundColor = !_isResourcesTabActive ? activeBg : Colors.Transparent;
-            ContentsTab.TextColor = !_isResourcesTabActive ? activeText : inactiveText;
-            ContentsTab.FontAttributes = !_isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
+            ContentsTabLabel.TextColor = !_isResourcesTabActive ? activeText : inactiveText;
+            ContentsTabLabel.FontAttributes = !_isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
+            ContentsTabIndicator.BackgroundColor = !_isResourcesTabActive ? accent : Colors.Transparent;
 
-            ResourcesTab.BackgroundColor = _isResourcesTabActive ? activeBg : Colors.Transparent;
-            ResourcesTab.TextColor = _isResourcesTabActive ? activeText : inactiveText;
-            ResourcesTab.FontAttributes = _isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
+            ResourcesTabLabel.TextColor = _isResourcesTabActive ? activeText : inactiveText;
+            ResourcesTabLabel.FontAttributes = _isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
+            ResourcesTabIndicator.BackgroundColor = _isResourcesTabActive ? accent : Colors.Transparent;
         }
 
         private async void OnBackClicked(object sender, EventArgs e)
@@ -249,7 +251,6 @@ namespace BookViewer.Views
                 if (string.IsNullOrWhiteSpace(target))
                     return;
 
-                // 1. Online
                 if (Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
                 {
@@ -258,7 +259,6 @@ namespace BookViewer.Views
                     return;
                 }
 
-                // 2. Local
                 var fileName = Path.GetFileName(target);
                 if (string.IsNullOrEmpty(fileName))
                     return;
