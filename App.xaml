@@ -9,42 +9,45 @@
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- ============ SEMANTIC COLOR TOKENS ============ -->
-            <Color x:Key="Accent">#0A84FF</Color>
-            <Color x:Key="AccentDark">#409CFF</Color>
-            <Color x:Key="AccentSoft">#E8F2FF</Color>
-            <Color x:Key="AccentSoftDark">#1A2C42</Color>
+            <!-- ============ EDITORIAL STUDY DESK PALETTE ============ -->
+            <!-- Archival Paper (Light) & Midnight Desk (Dark) -->
+            <Color x:Key="Canvas">#F7F4EE</Color>
+            <Color x:Key="CanvasDark">#121316</Color>
 
-            <!-- Page Backgrounds -->
-            <Color x:Key="Canvas">#F4F5F7</Color>
-            <Color x:Key="CanvasDark">#0D0D0F</Color>
+            <Color x:Key="Surface">#FFFDF9</Color>
+            <Color x:Key="SurfaceDark">#1B1D22</Color>
 
-            <!-- Cards & Headers -->
-            <Color x:Key="Surface">#FFFFFF</Color>
-            <Color x:Key="SurfaceDark">#1A1A1D</Color>
+            <Color x:Key="Elevated">#EDE8DF</Color>
+            <Color x:Key="ElevatedDark">#262930</Color>
 
-            <!-- Chips, Inputs & Nested Surfaces -->
-            <Color x:Key="Elevated">#EDEEF2</Color>
-            <Color x:Key="ElevatedDark">#27272B</Color>
+            <Color x:Key="Hairline">#E0D9CD</Color>
+            <Color x:Key="HairlineDark">#323640</Color>
 
-            <!-- Hairline Borders & Dividers -->
-            <Color x:Key="Hairline">#E2E4E9</Color>
-            <Color x:Key="HairlineDark">#323238</Color>
+            <!-- Primary Terracotta / Coral-Amber Accent -->
+            <Color x:Key="Accent">#C85A32</Color>
+            <Color x:Key="AccentDark">#E87A54</Color>
+            <Color x:Key="AccentSoft">#F7E6DF</Color>
+            <Color x:Key="AccentSoftDark">#33211B</Color>
 
-            <!-- Typography -->
-            <Color x:Key="TextPrimary">#111114</Color>
-            <Color x:Key="TextPrimaryDark">#F5F5F7</Color>
+            <!-- Botanical Sage (Study Notes & Answers) -->
+            <Color x:Key="StudyAccent">#2E7D5B</Color>
+            <Color x:Key="StudyAccentDark">#4CAF82</Color>
+            <Color x:Key="StudySoft">#E2F1EA</Color>
+            <Color x:Key="StudySoftDark">#1B3027</Color>
 
-            <Color x:Key="TextSecondary">#6E6E77</Color>
-            <Color x:Key="TextSecondaryDark">#9898A0</Color>
+            <!-- Typography Ink -->
+            <Color x:Key="TextPrimary">#1C1B18</Color>
+            <Color x:Key="TextPrimaryDark">#F2EFE9</Color>
 
-            <!-- Status Colors -->
-            <Color x:Key="Success">#28B446</Color>
-            <Color x:Key="SuccessDark">#32D74B</Color>
-            <Color x:Key="Danger">#E53935</Color>
-            <Color x:Key="DangerDark">#FF453A</Color>
+            <Color x:Key="TextSecondary">#736E65</Color>
+            <Color x:Key="TextSecondaryDark">#96928A</Color>
 
-            <!-- ============ TYPOGRAPHY ============ -->
+            <!-- Semantic Status -->
+            <Color x:Key="Success">#2E7D5B</Color>
+            <Color x:Key="Danger">#C93B3B</Color>
+            <Color x:Key="DangerDark">#E55353</Color>
+
+            <!-- ============ TYPOGRAPHY STYLES ============ -->
             <Style x:Key="LargeTitle" TargetType="Label">
                 <Setter Property="FontSize" Value="28"/>
                 <Setter Property="FontAttributes" Value="Bold"/>
@@ -75,13 +78,30 @@
             <Style x:Key="SectionHeader" TargetType="Label">
                 <Setter Property="FontSize" Value="12"/>
                 <Setter Property="FontAttributes" Value="Bold"/>
-                <Setter Property="CharacterSpacing" Value="0.6"/>
+                <Setter Property="CharacterSpacing" Value="0.8"/>
                 <Setter Property="TextColor"
                         Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"/>
-                <Setter Property="Margin" Value="20,18,20,8"/>
             </Style>
 
-            <!-- ============ DIVIDERS & CONTAINERS ============ -->
+            <!-- ============ CONTAINERS & DIVIDERS ============ -->
+            <Style x:Key="DeskCard" TargetType="Border">
+                <Setter Property="BackgroundColor"
+                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
+                <Setter Property="Stroke"
+                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
+                <Setter Property="StrokeThickness" Value="1"/>
+                <Setter Property="StrokeShape" Value="RoundRectangle 16"/>
+            </Style>
+
+            <Style x:Key="StudioDock" TargetType="Border">
+                <Setter Property="BackgroundColor"
+                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
+                <Setter Property="Stroke"
+                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
+                <Setter Property="StrokeThickness" Value="1.2"/>
+                <Setter Property="StrokeShape" Value="RoundRectangle 24"/>
+            </Style>
+
             <Style x:Key="DividerLine" TargetType="BoxView">
                 <Setter Property="HeightRequest" Value="1"/>
                 <Setter Property="BackgroundColor"
@@ -90,22 +110,13 @@
 
             <Style x:Key="VerticalDivider" TargetType="BoxView">
                 <Setter Property="WidthRequest" Value="1"/>
-                <Setter Property="HeightRequest" Value="20"/>
+                <Setter Property="HeightRequest" Value="18"/>
                 <Setter Property="VerticalOptions" Value="Center"/>
                 <Setter Property="BackgroundColor"
                         Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
             </Style>
 
-            <Style x:Key="CardBorder" TargetType="Border">
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
-                <Setter Property="Stroke"
-                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
-                <Setter Property="StrokeThickness" Value="1"/>
-                <Setter Property="StrokeShape" Value="RoundRectangle 14"/>
-            </Style>
-
-            <!-- ============ BUTTONS ============ -->
+            <!-- ============ BUTTON STYLES ============ -->
             <Style x:Key="IconButton" TargetType="Button">
                 <Setter Property="BackgroundColor" Value="Transparent"/>
                 <Setter Property="TextColor"
@@ -117,6 +128,13 @@
                 <Setter Property="WidthRequest" Value="38"/>
                 <Setter Property="HeightRequest" Value="38"/>
                 <Setter Property="CornerRadius" Value="19"/>
+            </Style>
+
+            <Style x:Key="SoftIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+                <Setter Property="BackgroundColor"
+                        Value="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"/>
+                <Setter Property="TextColor"
+                        Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
             </Style>
 
             <Style x:Key="TintedChip" TargetType="Button">
