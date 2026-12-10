@@ -75,14 +75,26 @@ namespace BookViewer.Views
             public bool IsSelectionBadgeVisible => IsSelectionMode || IsSelected;
 
             public string SelectionBadgeText => IsSelected ? "✓" : "○";
-
+            
             public Color SelectionBadgeColor => IsSelected
-                ? Color.FromArgb("#E40477")
+                ? GetAccentColor()
                 : Color.FromArgb("#88000000");
-
+            
             public Color SelectionBorderColor => IsSelected
-                ? Color.FromArgb("#E40477")
-                : Colors.Transparent;
+                ? GetAccentColor()
+                : GetHairlineColor();
+            
+            private static Color GetAccentColor()
+            {
+                bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+                return dark ? Color.FromArgb("#409CFF") : Color.FromArgb("#0A84FF");
+            }
+            
+            private static Color GetHairlineColor()
+            {
+                bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+                return dark ? Color.FromArgb("#323238") : Color.FromArgb("#E2E4E9");
+            }
 
             private void OnPropertyChanged([CallerMemberName] string? name = null)
                 => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
