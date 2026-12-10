@@ -109,118 +109,120 @@
         <Grid Grid.Row="3">
             <BoxView Style="{StaticResource DividerLine}" VerticalOptions="Start"/>
 
-            <!-- LESSONS & SECTIONS LIST -->
-            <ScrollView x:Name="ContentsView" IsVisible="True">
-                <CollectionView x:Name="SectionsCollection"
-                                Margin="16,14,16,28"
-                                SelectionMode="None">
-                    <CollectionView.ItemsLayout>
-                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="10"/>
-                    </CollectionView.ItemsLayout>
+            <!-- LESSONS & SECTIONS LIST (Direct CollectionView — no ScrollView wrapper) -->
+            <CollectionView x:Name="SectionsCollection"
+                            IsVisible="True"
+                            Margin="16,14,16,0"
+                            SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10"/>
+                </CollectionView.ItemsLayout>
 
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate>
-                            <Border Padding="0" Style="{StaticResource CardBorder}">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnSectionTapped"/>
-                                </Border.GestureRecognizers>
+                <CollectionView.Footer>
+                    <BoxView HeightRequest="24" BackgroundColor="Transparent"/>
+                </CollectionView.Footer>
 
-                                <Grid ColumnDefinitions="5,*,Auto" ColumnSpacing="14">
-                                    <!-- Terracotta Left Accent Bar -->
-                                    <BoxView Grid.Column="0"
-                                             BackgroundColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="0" Style="{StaticResource CardBorder}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnSectionTapped"/>
+                            </Border.GestureRecognizers>
 
-                                    <Label Grid.Column="1"
-                                           Text="{Binding Name}"
-                                           Style="{StaticResource Body}"
-                                           FontSize="15"
+                            <Grid ColumnDefinitions="5,*,Auto" ColumnSpacing="14">
+                                <!-- Terracotta Left Accent Bar -->
+                                <BoxView Grid.Column="0"
+                                         BackgroundColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
+
+                                <Label Grid.Column="1"
+                                       Text="{Binding Name}"
+                                       Style="{StaticResource Body}"
+                                       FontSize="15"
+                                       FontAttributes="Bold"
+                                       Margin="0,15"
+                                       VerticalTextAlignment="Center"/>
+
+                                <Border Grid.Column="2"
+                                        Margin="0,0,14,0"
+                                        Padding="10,5"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                                        VerticalOptions="Center">
+                                    <Label Text="{Binding PageStart, StringFormat='Page {0}'}"
+                                           Style="{StaticResource Caption}"
                                            FontAttributes="Bold"
-                                           Margin="0,15"
+                                           FontSize="12"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <!-- MEDIA & RESOURCES LIST (Direct CollectionView — no ScrollView wrapper) -->
+            <CollectionView x:Name="ResourcesCollection"
+                            IsVisible="False"
+                            Margin="16,14,16,0"
+                            SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10"/>
+                </CollectionView.ItemsLayout>
+
+                <CollectionView.Footer>
+                    <BoxView HeightRequest="24" BackgroundColor="Transparent"/>
+                </CollectionView.Footer>
+
+                <CollectionView.EmptyView>
+                    <Label Text="No media or resources in this unit."
+                           Style="{StaticResource Caption}"
+                           FontSize="14"
+                           Padding="28"
+                           HorizontalTextAlignment="Center"/>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="14,13" Style="{StaticResource CardBorder}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnResourceTapped"/>
+                            </Border.GestureRecognizers>
+
+                            <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="12">
+                                <Border Grid.Column="0"
+                                        WidthRequest="40"
+                                        HeightRequest="40"
+                                        Padding="0"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 10"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource StudySoft}, Dark={StaticResource StudySoftDark}}"
+                                        VerticalOptions="Center">
+                                    <Label Text="{Binding TypeIcon}"
+                                           FontSize="12"
+                                           FontAttributes="Bold"
+                                           TextColor="{AppThemeBinding Light={StaticResource StudyAccent}, Dark={StaticResource StudyAccentDark}}"
+                                           HorizontalTextAlignment="Center"
                                            VerticalTextAlignment="Center"/>
+                                </Border>
 
-                                    <Border Grid.Column="2"
-                                            Margin="0,0,14,0"
-                                            Padding="10,5"
-                                            StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 8"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                                            VerticalOptions="Center">
-                                        <Label Text="{Binding PageStart, StringFormat='Page {0}'}"
-                                               Style="{StaticResource Caption}"
-                                               FontAttributes="Bold"
-                                               FontSize="12"/>
-                                    </Border>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </ScrollView>
+                                <Label Grid.Column="1"
+                                       Text="{Binding Description}"
+                                       Style="{StaticResource Body}"
+                                       FontSize="15"
+                                       VerticalTextAlignment="Center"/>
 
-            <!-- MEDIA & RESOURCES LIST -->
-            <ScrollView x:Name="ResourcesView" IsVisible="False">
-                <CollectionView x:Name="ResourcesCollection"
-                                Margin="16,14,16,28"
-                                SelectionMode="None">
-                    <CollectionView.ItemsLayout>
-                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="10"/>
-                    </CollectionView.ItemsLayout>
-
-                    <CollectionView.EmptyView>
-                        <Label Text="No media or resources in this unit."
-                               Style="{StaticResource Caption}"
-                               FontSize="14"
-                               Padding="28"
-                               HorizontalTextAlignment="Center"/>
-                    </CollectionView.EmptyView>
-
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate>
-                            <Border Padding="14,13" Style="{StaticResource CardBorder}">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnResourceTapped"/>
-                                </Border.GestureRecognizers>
-
-                                <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="12">
-                                    <Border Grid.Column="0"
-                                            WidthRequest="40"
-                                            HeightRequest="40"
-                                            Padding="0"
-                                            StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource StudySoft}, Dark={StaticResource StudySoftDark}}"
-                                            VerticalOptions="Center">
-                                        <Label Text="{Binding TypeIcon}"
-                                               FontSize="12"
-                                               FontAttributes="Bold"
-                                               TextColor="{AppThemeBinding Light={StaticResource StudyAccent}, Dark={StaticResource StudyAccentDark}}"
-                                               HorizontalTextAlignment="Center"
-                                               VerticalTextAlignment="Center"/>
-                                    </Border>
-
-                                    <Label Grid.Column="1"
-                                           Text="{Binding Description}"
-                                           Style="{StaticResource Body}"
-                                           FontSize="15"
-                                           VerticalTextAlignment="Center"/>
-
-                                    <Border Grid.Column="2"
-                                            Padding="9,4"
-                                            StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 8"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                                            VerticalOptions="Center">
-                                        <Label Text="{Binding PageNumber, StringFormat='p. {0}'}"
-                                               Style="{StaticResource Caption}"
-                                               FontAttributes="Bold"
-                                               FontSize="12"/>
-                                    </Border>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </ScrollView>
-        </Grid>
-    </Grid>
-</ContentPage>
+                                <Border Grid.Column="2"
+                                        Padding="9,4"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
+                                        VerticalOptions="Center">
+                                    <Label Text="{Binding PageNumber, StringFormat='p. {0}'}"
+                                           Style="{StaticResource Caption}"
+                                           FontAttributes="Bold"
+                                           FontSize="12"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.Item
