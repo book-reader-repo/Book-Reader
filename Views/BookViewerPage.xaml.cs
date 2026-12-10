@@ -14,6 +14,7 @@ public partial class BookViewerPage : ContentPage
     private readonly BookService _bookService = new();
     private bool _showTeacherNotes = false;
     private bool _showStudentAnswers = false;
+    private bool _isFocusMode = false;
     private string _currentContentHtml = "";
     private bool _bookLoaded = false;
     private int _startFolio = 1;
@@ -145,9 +146,7 @@ public partial class BookViewerPage : ContentPage
 
             TeacherNotesButton.IsEnabled = true;
             StudentAnswersButton.IsEnabled = true;
-            DecryptButton.IsEnabled = true;
             SideBySideButton.IsEnabled = true;
-            ExportPdfButton.IsEnabled = true;
             GridButton.IsEnabled = true;
 
             _showTeacherNotes = false;
@@ -217,6 +216,33 @@ public partial class BookViewerPage : ContentPage
     {
         _targetSectionId = sectionId;
         _targetStep = step;
+    }
+
+    private void OnToggleFocusModeClicked(object sender, EventArgs e)
+    {
+        _isFocusMode = !_isFocusMode;
+        TopChromeBar.IsVisible = !_isFocusMode;
+        FloatingStudioDock.IsVisible = !_isFocusMode;
+        BottomStatusBar.IsVisible = !_isFocusMode;
+        RestoreDockButton.IsVisible = _isFocusMode;
+    }
+
+    private async void OnStudioToolsClicked(object sender, EventArgs e)
+    {
+        var action = await DisplayActionSheet(
+            "Studio Tools",
+            "Cancel",
+            null,
+            "Export Book as PDF",
+            "Decrypt Book Files",
+            "View Diagnostics Log");
+
+        if (action == "Export Book as PDF")
+            await ExportPdfAsync();
+        else if (action == "Decrypt Book Files")
+            await DecryptBookAsync();
+        else if (action == "View Diagnostics Log")
+            await OpenLogAsync();
     }
 
     private async void OnWebViewNavigating(object sender, WebNavigatingEventArgs e)
@@ -567,36 +593,36 @@ public partial class BookViewerPage : ContentPage
         bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
         btn.BackgroundColor = active
             ? (dark ? activeDark : activeLight)
-            : (dark ? Color.FromArgb("#27272B") : Color.FromArgb("#EDEEF2"));
+            : (dark ? Color.FromArgb("#262930") : Color.FromArgb("#EDE8DF"));
         btn.TextColor = active
             ? Colors.White
-            : (dark ? Color.FromArgb("#F5F5F7") : Color.FromArgb("#111114"));
+            : (dark ? Color.FromArgb("#F2EFE9") : Color.FromArgb("#1C1B18"));
     }
 
     private void UpdateSideBySideButton(bool enabled)
     {
         if (SideBySideButton == null) return;
         SideBySideButton.Text = enabled ? "▮▮ 2 Pages" : "▯ 1 Page";
-        ApplyChipState(SideBySideButton, enabled, Color.FromArgb("#0A84FF"), Color.FromArgb("#409CFF"));
+        ApplyChipState(SideBySideButton, enabled, Color.FromArgb("#C85A32"), Color.FromArgb("#E87A54"));
     }
 
     private void UpdateTeacherButton()
     {
         if (TeacherNotesButton == null) return;
         TeacherNotesButton.Text = _showTeacherNotes ? "✎ Hide Notes" : "✎ Notes";
-        ApplyChipState(TeacherNotesButton, _showTeacherNotes, Color.FromArgb("#28B446"), Color.FromArgb("#32D74B"));
+        ApplyChipState(TeacherNotesButton, _showTeacherNotes, Color.FromArgb("#2E7D5B"), Color.FromArgb("#4CAF82"));
     }
 
     private void UpdateStudentButton()
     {
         if (StudentAnswersButton == null) return;
         StudentAnswersButton.Text = _showStudentAnswers ? "✓ Hide Answers" : "✓ Answers";
-        ApplyChipState(StudentAnswersButton, _showStudentAnswers, Color.FromArgb("#28B446"), Color.FromArgb("#32D74B"));
+        ApplyChipState(StudentAnswersButton, _showStudentAnswers, Color.FromArgb("#2E7D5B"), Color.FromArgb("#4CAF82"));
     }
 
     private async void OnBackClicked(object sender, EventArgs e) => await Navigation.PopAsync();
 
-    private async void OnExportPdfClicked(object sender, EventArgs e)
+    private async Task ExportPdfAsync()
     {
         if (string.IsNullOrEmpty(_bookService.CurrentBookPath))
         {
@@ -623,7 +649,7 @@ public partial class BookViewerPage : ContentPage
             Directory.CreateDirectory(exportDir);
             var outputPath = Path.Combine(exportDir, $"{safe}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf");
 
-            ExportPdfButton.IsEnabled = false;
+            StudioToolsButton.IsEnabled = false;
             StatusLabel.Text = "Exporting PDF...";
 
             var pdfService = new Services.PdfExportService(_bookService);
@@ -637,7 +663,7 @@ public partial class BookViewerPage : ContentPage
             await pdfService.ExportBookAsPdfAsync(outputPath, includeAnswers, includeTeacherNotes, includeStudentAnswers);
             var resultPath = await tcs.Task;
 
-            ExportPdfButton.IsEnabled = true;
+            StudioToolsButton.IsEnabled = true;
             StatusLabel.Text = "PDF export complete!";
 
             var openNow = await DisplayAlert("Export Complete", $"PDF saved to:\n{resultPath}\n\nOpen it now?", "Open", "Later");
@@ -645,7 +671,7 @@ public partial class BookViewerPage : ContentPage
         }
         catch (Exception ex)
         {
-            ExportPdfButton.IsEnabled = true;
+            StudioToolsButton.IsEnabled = true;
             StatusLabel.Text = $"Export failed: {ex.Message}";
             await DisplayAlert("Error", $"Export failed: {ex.Message}", "OK");
         }
@@ -659,14 +685,14 @@ public partial class BookViewerPage : ContentPage
         await Navigation.PushAsync(gridPage);
     }
 
-    private async void OnDecryptClicked(object sender, EventArgs e)
+    private async Task DecryptBookAsync()
     {
         if (string.IsNullOrEmpty(_bookService.CurrentBookPath)) { await DisplayAlert("Info", "Please open a book first.", "OK"); return; }
         var confirm = await DisplayAlert("Confirm Decrypt", $"This will decrypt all encrypted files in:\n{_bookService.CurrentBookPath}\n\nContinue?", "Yes", "No");
         if (confirm) { await _bookService.DecryptBookAsync(); await _bookService.LoadBookAsync(_bookService.CurrentBookPath); }
     }
 
-    private async void OnLogClicked(object sender, EventArgs e)
+    private async Task OpenLogAsync()
     {
         var lines = _bookService.GetRecentLogs();
         var path = _bookService.GetLogFilePathOrEmpty();
