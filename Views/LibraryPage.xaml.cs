@@ -75,21 +75,21 @@ namespace BookViewer.Views
             public bool IsSelectionBadgeVisible => IsSelectionMode || IsSelected;
 
             public string SelectionBadgeText => IsSelected ? "✓" : "○";
-            
+
             public Color SelectionBadgeColor => IsSelected
                 ? GetAccentColor()
                 : Color.FromArgb("#88000000");
-            
+
             public Color SelectionBorderColor => IsSelected
                 ? GetAccentColor()
                 : GetHairlineColor();
-            
+
             private static Color GetAccentColor()
             {
                 bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
                 return dark ? Color.FromArgb("#409CFF") : Color.FromArgb("#0A84FF");
             }
-            
+
             private static Color GetHairlineColor()
             {
                 bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
@@ -223,9 +223,9 @@ namespace BookViewer.Views
             if (StatusLabel != null)
             {
                 if (string.IsNullOrEmpty(query))
-                    StatusLabel.Text = _allBooks.Count == 0 ? "" : $"{_allBooks.Count}";
+                    StatusLabel.Text = _allBooks.Count == 0 ? "" : $"{_allBooks.Count} books";
                 else
-                    StatusLabel.Text = $"{_books.Count} / {_allBooks.Count}";
+                    StatusLabel.Text = $"{_books.Count} / {_allBooks.Count} books";
             }
         }
 
@@ -259,11 +259,6 @@ namespace BookViewer.Views
             {
                 _selectedBooks.Add(book);
                 book.IsSelected = true;
-            }
-
-            if (_isSelectMode && _selectedBooks.Count == 0)
-            {
-                // Keep select mode active until user taps Cancel/Select
             }
 
             UpdateSelectionUi();
@@ -576,9 +571,10 @@ namespace BookViewer.Views
         {
             if (_isBusy) return;
 
-            var number = await DisplayPromptAsync("",
-                "",
-                "OK", "Cancel", "", -1, Keyboard.Numeric);
+            var number = await DisplayPromptAsync(
+                "Download Book",
+                "Enter book number:",
+                "Download", "Cancel", "", -1, Keyboard.Numeric);
 
             if (!int.TryParse(number, out int bookNumber))
                 return;
