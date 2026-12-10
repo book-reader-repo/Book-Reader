@@ -11,16 +11,10 @@ namespace BookViewer.Views
 {
     public partial class UnitPage : ContentPage
     {
-        private bool _isResourcesTabActive = false;
-    
-        // Add inside UnitPage constructor after LoadResources():
-        UpdateTabVisuals();
-        if (Application.Current != null)
-            Application.Current.RequestedThemeChanged += OnAppThemeChanged;
-            
         private readonly string _bookFolder;
         private readonly BookData _bookData;
         private readonly UnitData _unit;
+        private bool _isResourcesTabActive = false;
 
         private readonly List<ResourceDisplay> _allResources = new();
 
@@ -84,13 +78,19 @@ namespace BookViewer.Views
             LoadBanner();
             LoadSections();
             LoadResources();
+
+            UpdateTabVisuals();
+            if (Application.Current != null)
+                Application.Current.RequestedThemeChanged += OnAppThemeChanged;
         }
+
+        private void OnAppThemeChanged(object? sender, AppThemeChangedEventArgs e)
+            => Dispatcher.Dispatch(UpdateTabVisuals);
 
         private void LoadBanner()
         {
             try
             {
-                // Look for units/unitUID_XXXX.png in the book folder
                 var unitsDir = Path.Combine(_bookFolder, "units");
 
                 string bannerPath = null;
@@ -179,10 +179,7 @@ namespace BookViewer.Views
                 _ => "•"
             };
         }
-        
-        private void OnAppThemeChanged(object? sender, AppThemeChangedEventArgs e)
-            => Dispatcher.Dispatch(UpdateTabVisuals);
-        
+
         private void OnContentsTabClicked(object sender, EventArgs e)
         {
             _isResourcesTabActive = false;
@@ -190,7 +187,7 @@ namespace BookViewer.Views
             ResourcesView.IsVisible = false;
             UpdateTabVisuals();
         }
-        
+
         private void OnResourcesTabClicked(object sender, EventArgs e)
         {
             _isResourcesTabActive = true;
@@ -198,19 +195,19 @@ namespace BookViewer.Views
             ResourcesView.IsVisible = true;
             UpdateTabVisuals();
         }
-        
+
         private void UpdateTabVisuals()
         {
             bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        
+
             var activeBg = dark ? Color.FromArgb("#3A3A40") : Colors.White;
             var activeText = dark ? Color.FromArgb("#F5F5F7") : Color.FromArgb("#111114");
             var inactiveText = dark ? Color.FromArgb("#9898A0") : Color.FromArgb("#6E6E77");
-        
+
             ContentsTab.BackgroundColor = !_isResourcesTabActive ? activeBg : Colors.Transparent;
             ContentsTab.TextColor = !_isResourcesTabActive ? activeText : inactiveText;
             ContentsTab.FontAttributes = !_isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
-        
+
             ResourcesTab.BackgroundColor = _isResourcesTabActive ? activeBg : Colors.Transparent;
             ResourcesTab.TextColor = _isResourcesTabActive ? activeText : inactiveText;
             ResourcesTab.FontAttributes = _isResourcesTabActive ? FontAttributes.Bold : FontAttributes.None;
@@ -267,14 +264,12 @@ namespace BookViewer.Views
                     return;
 
                 string localPath = null;
-                
-                // Check if the path is already an absolute file path that exists
+
                 if (Path.IsPathRooted(target) && File.Exists(target))
                 {
                     localPath = target;
                 }
-                
-                // If not resolved yet, search in per-book and shared folders
+
                 if (string.IsNullOrEmpty(localPath))
                 {
                     var resourcesDir = Path.Combine(_bookFolder, "resources");
@@ -287,12 +282,10 @@ namespace BookViewer.Views
                     foreach (var dir in searchDirs)
                     {
                         if (!Directory.Exists(dir)) continue;
-                        
-                        // direct match
+
                         var direct = Path.Combine(dir, fileName);
                         if (File.Exists(direct)) { localPath = direct; break; }
-                        
-                        // recursive search
+
                         var found = Directory.GetFiles(dir, fileName, SearchOption.AllDirectories).FirstOrDefault();
                         if (found != null) { localPath = found; break; }
                     }
@@ -300,7 +293,6 @@ namespace BookViewer.Views
 
                 if (string.IsNullOrEmpty(localPath) || !File.Exists(localPath))
                 {
-                    // Fall back to URL if one was provided
                     if (!string.IsNullOrEmpty(r.FallbackUrl) &&
                         Uri.TryCreate(r.FallbackUrl, UriKind.Absolute, out var fbUri) &&
                         (fbUri.Scheme == Uri.UriSchemeHttp || fbUri.Scheme == Uri.UriSchemeHttps))
@@ -353,7 +345,6 @@ namespace BookViewer.Views
                     var ok = BookViewer.Platforms.MacCatalyst.FileOpener.OpenFile(localPath);
                     if (!ok)
                     {
-                        // Fallback to MAUI launcher
                         await Launcher.Default.OpenAsync(new OpenFileRequest
                         {
                             File = new ReadOnlyFile(localPath)
@@ -365,7 +356,7 @@ namespace BookViewer.Views
                 {
                     Log($"MacCatalyst open failed: {mex.Message}");
                     await DisplayAlert("Cannot open", mex.Message, "OK");
-                } 
+                }
 #elif ANDROID
                 try
                 {
