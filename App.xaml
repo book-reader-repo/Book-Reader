@@ -1,15 +1,11 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="BookViewer.App">
     <Application.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
-                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
-            </ResourceDictionary.MergedDictionaries>
 
-            <!-- ============ EDITORIAL STUDY DESK PALETTE ============ -->
+            <!-- ================= COLOR TOKENS ================= -->
             <!-- Archival Paper (Light) & Midnight Desk (Dark) -->
             <Color x:Key="Canvas">#F7F4EE</Color>
             <Color x:Key="CanvasDark">#121316</Color>
@@ -20,47 +16,60 @@
             <Color x:Key="Elevated">#EDE8DF</Color>
             <Color x:Key="ElevatedDark">#262930</Color>
 
-            <Color x:Key="Hairline">#E0D9CD</Color>
-            <Color x:Key="HairlineDark">#323640</Color>
+            <Color x:Key="Hairline">#E2DDD3</Color>
+            <Color x:Key="HairlineDark">#2E3138</Color>
 
-            <!-- Primary Terracotta / Coral-Amber Accent -->
+            <!-- Accents: Terracotta & Botanical Sage -->
             <Color x:Key="Accent">#C85A32</Color>
             <Color x:Key="AccentDark">#E87A54</Color>
-            <Color x:Key="AccentSoft">#F7E6DF</Color>
-            <Color x:Key="AccentSoftDark">#33211B</Color>
 
-            <!-- Botanical Sage (Study Notes & Answers) -->
+            <Color x:Key="AccentSoft">#F5E4DC</Color>
+            <Color x:Key="AccentSoftDark">#33221C</Color>
+
             <Color x:Key="StudyAccent">#2E7D5B</Color>
             <Color x:Key="StudyAccentDark">#4CAF82</Color>
-            <Color x:Key="StudySoft">#E2F1EA</Color>
-            <Color x:Key="StudySoftDark">#1B3027</Color>
 
-            <!-- Typography Ink -->
+            <Color x:Key="StudySoft">#E0EFE8</Color>
+            <Color x:Key="StudySoftDark">#1E332A</Color>
+
+            <!-- Ink Typography Colors -->
             <Color x:Key="TextPrimary">#1C1B18</Color>
             <Color x:Key="TextPrimaryDark">#F2EFE9</Color>
 
             <Color x:Key="TextSecondary">#736E65</Color>
             <Color x:Key="TextSecondaryDark">#96928A</Color>
 
-            <!-- Semantic Status -->
-            <Color x:Key="Success">#2E7D5B</Color>
-            <Color x:Key="Danger">#C93B3B</Color>
-            <Color x:Key="DangerDark">#E55353</Color>
+            <!-- ================= SHARED STYLES ================= -->
+            <Style x:Key="CardBorder" TargetType="Border">
+                <Setter Property="BackgroundColor"
+                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
+                <Setter Property="Stroke"
+                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
+                <Setter Property="StrokeThickness" Value="1"/>
+                <Setter Property="StrokeShape" Value="RoundRectangle 14"/>
+            </Style>
 
-            <!-- ============ TYPOGRAPHY STYLES ============ -->
-            <Style x:Key="LargeTitle" TargetType="Label">
-                <Setter Property="FontSize" Value="28"/>
-                <Setter Property="FontAttributes" Value="Bold"/>
-                <Setter Property="TextColor"
-                        Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
+            <Style x:Key="DividerLine" TargetType="BoxView">
+                <Setter Property="HeightRequest" Value="1"/>
+                <Setter Property="HorizontalOptions" Value="Fill"/>
+                <Setter Property="Color"
+                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
             </Style>
 
             <Style x:Key="NavTitle" TargetType="Label">
                 <Setter Property="FontSize" Value="17"/>
                 <Setter Property="FontAttributes" Value="Bold"/>
+                <Setter Property="VerticalTextAlignment" Value="Center"/>
                 <Setter Property="TextColor"
                         Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-                <Setter Property="VerticalTextAlignment" Value="Center"/>
+            </Style>
+
+            <Style x:Key="SectionHeader" TargetType="Label">
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="FontAttributes" Value="Bold"/>
+                <Setter Property="CharacterSpacing" Value="0.8"/>
+                <Setter Property="TextColor"
+                        Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"/>
             </Style>
 
             <Style x:Key="Body" TargetType="Label">
@@ -75,79 +84,17 @@
                         Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"/>
             </Style>
 
-            <Style x:Key="SectionHeader" TargetType="Label">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="FontAttributes" Value="Bold"/>
-                <Setter Property="CharacterSpacing" Value="0.8"/>
-                <Setter Property="TextColor"
-                        Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"/>
-            </Style>
-
-            <!-- ============ CONTAINERS & DIVIDERS ============ -->
-            <Style x:Key="DeskCard" TargetType="Border">
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
-                <Setter Property="Stroke"
-                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
-                <Setter Property="StrokeThickness" Value="1"/>
-                <Setter Property="StrokeShape" Value="RoundRectangle 16"/>
-            </Style>
-
-            <Style x:Key="StudioDock" TargetType="Border">
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"/>
-                <Setter Property="Stroke"
-                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
-                <Setter Property="StrokeThickness" Value="1.2"/>
-                <Setter Property="StrokeShape" Value="RoundRectangle 24"/>
-            </Style>
-
-            <Style x:Key="DividerLine" TargetType="BoxView">
-                <Setter Property="HeightRequest" Value="1"/>
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
-            </Style>
-
-            <Style x:Key="VerticalDivider" TargetType="BoxView">
-                <Setter Property="WidthRequest" Value="1"/>
-                <Setter Property="HeightRequest" Value="18"/>
-                <Setter Property="VerticalOptions" Value="Center"/>
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"/>
-            </Style>
-
-            <!-- ============ BUTTON STYLES ============ -->
             <Style x:Key="IconButton" TargetType="Button">
                 <Setter Property="BackgroundColor" Value="Transparent"/>
                 <Setter Property="TextColor"
                         Value="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
-                <Setter Property="FontSize" Value="18"/>
+                <Setter Property="FontSize" Value="20"/>
+                <Setter Property="WidthRequest" Value="40"/>
+                <Setter Property="HeightRequest" Value="40"/>
+                <Setter Property="MinimumWidthRequest" Value="40"/>
+                <Setter Property="MinimumHeightRequest" Value="40"/>
                 <Setter Property="Padding" Value="0"/>
-                <Setter Property="MinimumHeightRequest" Value="38"/>
-                <Setter Property="MinimumWidthRequest" Value="38"/>
-                <Setter Property="WidthRequest" Value="38"/>
-                <Setter Property="HeightRequest" Value="38"/>
-                <Setter Property="CornerRadius" Value="19"/>
-            </Style>
-
-            <Style x:Key="SoftIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"/>
-                <Setter Property="TextColor"
-                        Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-            </Style>
-
-            <Style x:Key="TintedChip" TargetType="Button">
-                <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"/>
-                <Setter Property="TextColor"
-                        Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-                <Setter Property="FontSize" Value="13"/>
-                <Setter Property="FontAttributes" Value="Bold"/>
-                <Setter Property="Padding" Value="14,0"/>
-                <Setter Property="MinimumHeightRequest" Value="34"/>
-                <Setter Property="HeightRequest" Value="34"/>
-                <Setter Property="CornerRadius" Value="17"/>
+                <Setter Property="CornerRadius" Value="20"/>
             </Style>
 
             <Style x:Key="PrimaryPill" TargetType="Button">
@@ -156,26 +103,23 @@
                 <Setter Property="TextColor" Value="White"/>
                 <Setter Property="FontSize" Value="13"/>
                 <Setter Property="FontAttributes" Value="Bold"/>
-                <Setter Property="Padding" Value="16,0"/>
-                <Setter Property="MinimumHeightRequest" Value="36"/>
                 <Setter Property="HeightRequest" Value="36"/>
+                <Setter Property="MinimumHeightRequest" Value="36"/>
+                <Setter Property="Padding" Value="16,0"/>
                 <Setter Property="CornerRadius" Value="18"/>
             </Style>
 
-            <Style x:Key="DangerPill" TargetType="Button" BasedOn="{StaticResource PrimaryPill}">
+            <Style x:Key="TintedChip" TargetType="Button">
                 <Setter Property="BackgroundColor"
-                        Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}"/>
-            </Style>
-
-            <Style x:Key="TextButton" TargetType="Button">
-                <Setter Property="BackgroundColor" Value="Transparent"/>
+                        Value="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"/>
                 <Setter Property="TextColor"
-                        Value="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
-                <Setter Property="FontSize" Value="14"/>
+                        Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
+                <Setter Property="FontSize" Value="12"/>
                 <Setter Property="FontAttributes" Value="Bold"/>
-                <Setter Property="Padding" Value="12,6"/>
-                <Setter Property="MinimumHeightRequest" Value="36"/>
-                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="HeightRequest" Value="34"/>
+                <Setter Property="MinimumHeightRequest" Value="34"/>
+                <Setter Property="Padding" Value="12,0"/>
+                <Setter Property="CornerRadius" Value="17"/>
             </Style>
 
         </ResourceDictionary>
