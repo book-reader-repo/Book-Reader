@@ -7,58 +7,59 @@
     <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- ================= NAV BAR ================= -->
-        <Grid Grid.Row="0"
-              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="8,8"
-              ColumnDefinitions="Auto,*,Auto">
+        <VerticalStackLayout Grid.Row="0"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <Grid Padding="8,8" ColumnDefinitions="Auto,*,Auto">
+                <Button Grid.Column="0"
+                        Text="‹"
+                        Clicked="OnCloseClicked"
+                        Style="{StaticResource IconButton}"
+                        FontSize="26"
+                        Margin="4,0,0,0"/>
 
-            <Button Grid.Column="0"
-                    Text="‹"
-                    Clicked="OnCloseClicked"
-                    Style="{StaticResource IconButton}"
-                    FontSize="24"
-                    Margin="4,0,0,0"/>
+                <Label Grid.Column="1"
+                       Text="Pages"
+                       Style="{StaticResource NavTitle}"
+                       HorizontalTextAlignment="Center"/>
 
-            <Label Grid.Column="1"
-                   Text="Pages"
-                   Style="{StaticResource NavTitle}"
-                   HorizontalTextAlignment="Center"/>
-
-            <BoxView Grid.Column="2" WidthRequest="36"/>
-        </Grid>
+                <BoxView Grid.Column="2" WidthRequest="42" BackgroundColor="Transparent"/>
+            </Grid>
+            <BoxView Style="{StaticResource DividerLine}"/>
+        </VerticalStackLayout>
 
         <!-- ================= PAGE GRID ================= -->
         <CollectionView x:Name="PagesCollection"
                         Grid.Row="1"
-                        Margin="10"
+                        Margin="12,10"
                         SelectionMode="None">
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical"
                                  Span="{OnIdiom Phone=2, Tablet=4, Default=5}"
-                                 HorizontalItemSpacing="10"
-                                 VerticalItemSpacing="10"/>
+                                 HorizontalItemSpacing="12"
+                                 VerticalItemSpacing="14"/>
             </CollectionView.ItemsLayout>
 
             <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <VerticalStackLayout Spacing="4">
+                    <VerticalStackLayout Spacing="6">
                         <VerticalStackLayout.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnPageTapped"/>
                         </VerticalStackLayout.GestureRecognizers>
 
-                        <Frame Padding="0"
-                               CornerRadius="6"
-                               HasShadow="False"
-                               BackgroundColor="{AppThemeBinding Light={StaticResource Elevated}, Dark={StaticResource ElevatedDark}}"
-                               HeightRequest="270"
-                               IsClippedToBounds="True">
+                        <Border Padding="0"
+                                StrokeShape="RoundRectangle 10"
+                                StrokeThickness="1"
+                                Stroke="{AppThemeBinding Light={StaticResource Hairline}, Dark={StaticResource HairlineDark}}"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+                                HeightRequest="260">
                             <Image Source="{Binding ThumbnailSource}"
                                    Aspect="AspectFill"/>
-                        </Frame>
+                        </Border>
 
                         <Label Text="{Binding PageNumber}"
                                Style="{StaticResource Caption}"
-                               FontSize="11"
+                               FontAttributes="Bold"
+                               FontSize="12"
                                HorizontalTextAlignment="Center"/>
                     </VerticalStackLayout>
                 </DataTemplate>
@@ -66,13 +67,14 @@
         </CollectionView>
 
         <!-- ================= STATUS ================= -->
-        <Grid Grid.Row="2"
-              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
-              Padding="20,8">
+        <VerticalStackLayout Grid.Row="2"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <BoxView Style="{StaticResource DividerLine}"/>
             <Label x:Name="StatusText"
                    Text=""
                    Style="{StaticResource Caption}"
+                   Margin="20,7"
                    LineBreakMode="TailTruncation"/>
-        </Grid>
+        </VerticalStackLayout>
     </Grid>
 </ContentPage>
