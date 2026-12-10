@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading.Tasks;
 using Microsoft.Maui.Controls;
 
 namespace BookViewer.Views
@@ -12,8 +11,20 @@ namespace BookViewer.Views
         {
             public int Index { get; set; }
             public string PageNumber { get; set; } = "";
-            public ImageSource ThumbnailSource { get; set; }
+            public ImageSource ThumbnailSource { get; set; } = null!;
             public string HtmlPath { get; set; } = "";
+            public bool IsCurrent { get; set; }
+
+            public Color BorderStroke
+            {
+                get
+                {
+                    bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+                    if (IsCurrent)
+                        return dark ? Color.FromArgb("#E87A54") : Color.FromArgb("#C85A32");
+                    return dark ? Color.FromArgb("#2E3138") : Color.FromArgb("#E2DDD3");
+                }
+            }
         }
 
         private readonly List<PageThumbnail> _pages = new();
@@ -26,43 +37,45 @@ namespace BookViewer.Views
             NavigationPage.SetHasNavigationBar(this, false);
             _pageFiles = pageFiles;
             _onPageSelected = onPageSelected;
-        
+
             LoadThumbnails(currentIndex);
         }
+
         private async void OnPageTapped(object sender, TappedEventArgs e)
         {
             if ((sender as BindableObject)?.BindingContext is PageThumbnail page)
             {
                 var targetIndex = page.Index;
-                await Navigation.PopAsync();       // pop first
-                _onPageSelected?.Invoke(targetIndex);  // then tell viewer to load
+                await Navigation.PopAsync();
+                _onPageSelected?.Invoke(targetIndex);
             }
         }
-        private async void LoadThumbnails(int currentIndex)
+
+        private void LoadThumbnails(int currentIndex)
         {
             for (int i = 0; i < _pageFiles.Count; i++)
             {
                 var f = _pageFiles[i];
                 var stepNum = ParseStepIndex(Path.GetFileName(f));
-        
+
                 var thumb = new PageThumbnail
                 {
                     Index = i,
                     PageNumber = stepNum >= 0 ? stepNum.ToString() : (i + 1).ToString(),
-                    HtmlPath = f
+                    HtmlPath = f,
+                    IsCurrent = i == currentIndex
                 };
-        
-                // Thumbnails live in [folder-of-steps_x.html]/thumbs/steps_x.jpg
+
                 var dir = Path.GetDirectoryName(f) ?? "";
                 var thumbsDir = Path.Combine(dir, "thumbs");
-        
+
                 if (Directory.Exists(thumbsDir) && stepNum >= 0)
                 {
                     var jpg = Path.Combine(thumbsDir, $"steps_{stepNum}.jpg");
                     var png = Path.Combine(thumbsDir, $"steps_{stepNum}.png");
                     var jpgAlt = Path.Combine(thumbsDir, $"step_{stepNum}.jpg");
                     var pngAlt = Path.Combine(thumbsDir, $"step_{stepNum}.png");
-        
+
                     if (File.Exists(jpg)) thumb.ThumbnailSource = ImageSource.FromFile(jpg);
                     else if (File.Exists(png)) thumb.ThumbnailSource = ImageSource.FromFile(png);
                     else if (File.Exists(jpgAlt)) thumb.ThumbnailSource = ImageSource.FromFile(jpgAlt);
@@ -73,13 +86,14 @@ namespace BookViewer.Views
                 {
                     thumb.ThumbnailSource = "appicon.png";
                 }
-        
+
                 _pages.Add(thumb);
             }
-        
+
             PagesCollection.ItemsSource = _pages;
-            StatusText.Text = $"{_pages.Count} pages";
+            StatusText.Text = $"{_pages.Count} total pages";
         }
+
         private int ParseStepIndex(string fileName)
         {
             var m = System.Text.RegularExpressions.Regex.Match(
@@ -87,15 +101,6 @@ namespace BookViewer.Views
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if (m.Success && int.TryParse(m.Groups[1].Value, out int idx)) return idx;
             return -1;
-        }
-
-        private async void OnPageSelected(object sender, SelectionChangedEventArgs e)
-        {
-            if (e.CurrentSelection.Count == 0) return;
-            if (e.CurrentSelection[0] is not PageThumbnail p) return;
-
-            _onPageSelected?.Invoke(p.Index);
-            await Navigation.PopAsync();
         }
 
         private async void OnCloseClicked(object sender, EventArgs e)
