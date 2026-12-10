@@ -57,7 +57,19 @@ public partial class BookViewerPage : ContentPage
     {
         InitializeComponent();
         NavigationPage.SetHasNavigationBar(this, false);
+        
+        // Add inside BookViewerPage constructor:
+        if (Application.Current != null)
+        {
+            Application.Current.RequestedThemeChanged += (s, e) => Dispatcher.Dispatch(() =>
+            {
+                UpdateTeacherButton();
+                UpdateStudentButton();
+                UpdateSideBySideButton(_bookService.TwoPageSpread);
+            });
+        }
 
+        
         _startFolio = startFolio;
 
         _bookService.OnPagesLoaded += (s, pages) => Dispatcher.Dispatch(UpdateUI);
@@ -103,20 +115,47 @@ public partial class BookViewerPage : ContentPage
 
         _bookService.OnBookLoaded += (s, title) =>
             Dispatcher.Dispatch(() => { if (BookTitleLabel != null) BookTitleLabel.Text = title; });
-
         _bookService.OnTwoPageSpreadToggled += (s, enabled) =>
         {
             Dispatcher.Dispatch(() =>
             {
-                bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-                SideBySideButton.Text = enabled ? "▮▮ 2 Pages" : "▯ 1 Page";
-                SideBySideButton.BackgroundColor = enabled
-                    ? Color.FromArgb("#0A84FF")
-                    : (dark ? Color.FromArgb("#2C2C2E") : Color.FromArgb("#F7F7F9"));
-                SideBySideButton.TextColor = enabled ? Colors.White : (dark ? Colors.White : Colors.Black);
+                UpdateSideBySideButton(enabled);
                 _ = UpdateTwoPageLayoutAsync();
             });
         };
+        
+        private void ApplyChipState(Button btn, bool active, Color activeLight, Color activeDark)
+        {
+            if (btn == null) return;
+            bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+            btn.BackgroundColor = active
+                ? (dark ? activeDark : activeLight)
+                : (dark ? Color.FromArgb("#27272B") : Color.FromArgb("#EDEEF2"));
+            btn.TextColor = active
+                ? Colors.White
+                : (dark ? Color.FromArgb("#F5F5F7") : Color.FromArgb("#111114"));
+        }
+        
+        private void UpdateSideBySideButton(bool enabled)
+        {
+            if (SideBySideButton == null) return;
+            SideBySideButton.Text = enabled ? "▮▮ 2 Pages" : "▯ 1 Page";
+            ApplyChipState(SideBySideButton, enabled, Color.FromArgb("#0A84FF"), Color.FromArgb("#409CFF"));
+        }
+        
+        private void UpdateTeacherButton()
+        {
+            if (TeacherNotesButton == null) return;
+            TeacherNotesButton.Text = _showTeacherNotes ? "✎ Hide Notes" : "✎ Notes";
+            ApplyChipState(TeacherNotesButton, _showTeacherNotes, Color.FromArgb("#28B446"), Color.FromArgb("#32D74B"));
+        }
+        
+        private void UpdateStudentButton()
+        {
+            if (StudentAnswersButton == null) return;
+            StudentAnswersButton.Text = _showStudentAnswers ? "✓ Hide Answers" : "✓ Answers";
+            ApplyChipState(StudentAnswersButton, _showStudentAnswers, Color.FromArgb("#28B446"), Color.FromArgb("#32D74B"));
+        }
 
         _bookService.OnSideBySideToggled += (s, enabled) => Dispatcher.Dispatch(async () => await UpdateTwoPageLayoutAsync());
 
