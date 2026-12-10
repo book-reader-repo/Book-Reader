@@ -3,6 +3,57 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="BookViewer.Views.LogPage"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- ================= NAV BAR ================= -->
+        <VerticalStackLayout Grid.Row="0"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <Grid Padding="8,8" ColumnDefinitions="Auto,*,Auto">
+                <Button Grid.Column="0"
+                        Text="‹"
+                        Clicked="OnCloseClicked"
+                        Style="{StaticResource IconButton}"
+                        FontSize="26"/>
+                <Label Grid.Column="1"
+                       Text="Diagnostics Log"
+                       Style="{StaticResource NavTitle}"
+                       HorizontalTextAlignment="Center"/>
+                <Button Grid.Column="2"
+                        Text="Copy"
+                        Clicked="OnCopyClicked"
+                        Style="{StaticResource TextButton}"/>
+            </Grid>
+            <BoxView Style="{StaticResource DividerLine}"/>
+        </VerticalStackLayout>
+
+        <!-- ================= PATH CAPTION ================= -->
+        <Label Grid.Row="1"
+               x:Name="PathLabel"
+               Style="{StaticResource Caption}"
+               Margin="16,12,16,6"
+               LineBreakMode="CharacterWrap"
+               FontSize="11"/>
+
+        <!-- ================= LOG CARD ================= -->
+        <Border Grid.Row="2"
+                Margin="16,4,16,20"
+                Padding="12"
+                Style="{StaticResource CardBorder}">
+            <ScrollView Orientation="Both">
+                <Label x:Name="LogLabel"
+                       FontFamily="monospace"
+                       FontSize="11"
+                       LineBreakMode="NoWrap"
+                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
+            </ScrollView>
+        </Border>
+    </Grid>
+</ContentPage><?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="BookViewer.Views.LogPage"
+             BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
     <Grid RowDefinitions="Auto,Auto,*">
 
         <Grid Grid.Row="0"
