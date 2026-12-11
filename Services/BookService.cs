@@ -58,32 +58,32 @@ namespace BookViewer
             Application.Current?.RequestedTheme == AppTheme.Dark ? "#1C1C1E" : "#E8E8E8";
 
         private const string OverlayCssTemplate = @"
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
-        body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
-        .page-wrapper { display: flex; justify-content: center; align-items: flex-start; }
-        .page-container { position: relative; flex-shrink: 0; background: #ffffff; box-shadow: 0 0 20px rgba(0,0,0,0.15); overflow: hidden; transform-origin: top center; }
-        #rez { position: relative; }
-        .bgcls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-        img.bgcls { width: 100%; height: 100%; }
-        pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-        pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
-        .redbtn { cursor: pointer; opacity: .85; }
-        .hideBtn { display: none; }
-        .tbnote { color: #E40477 !important; }
-        .tbnote * { color: #E40477 !important; }
-        .hsgbtn { cursor: pointer; }
-        pane.redAnswer { pointer-events: none; }
-        pane.redAnswer .tbred, pane.redAnswer .tbnote { pointer-events: none; }
-        hsg { pointer-events: auto; }
-        img.hsgbtn, img.redbtn, img.has2btn,
-        img[redanswertype='teacherNotes'], .hsgbtn[redanswertype='teacherNotes'], .has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
-        .copyright { display: none !important; }
-        tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
-        .btn_h, .btn_h_m { display: none !important; }
-        img.resbtn { position: absolute !important; cursor: pointer !important; z-index: 9999 !important; display: block !important; visibility: visible !important; pointer-events: auto !important; opacity: 1 !important; }
-        img.resbtn:active { opacity: .6 !important; }
-        ";
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
+body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+.page-wrapper { display: flex; justify-content: center; align-items: flex-start; }
+.page-container { position: relative; flex-shrink: 0; background: #ffffff; box-shadow: 0 0 20px rgba(0,0,0,0.15); overflow: hidden; transform-origin: top center; }
+#rez { position: relative; }
+.bgcls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+img.bgcls { width: 100%; height: 100%; }
+pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
+.redbtn { cursor: pointer; opacity: .85; }
+.hideBtn { display: none; }
+.tbnote { color: #E40477 !important; }
+.tbnote * { color: #E40477 !important; }
+.hsgbtn { cursor: pointer; }
+pane.redAnswer { pointer-events: none; }
+pane.redAnswer .tbred, pane.redAnswer .tbnote { pointer-events: none; }
+hsg { pointer-events: auto; }
+img.hsgbtn, img.redbtn, img.has2btn,
+img[redanswertype='teacherNotes'], .hsgbtn[redanswertype='teacherNotes'], .has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
+.copyright { display: none !important; }
+tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
+.btn_h, .btn_h_m { display: none !important; }
+img.resbtn { position: absolute !important; cursor: pointer !important; z-index: 9999 !important; display: block !important; visibility: visible !important; pointer-events: auto !important; opacity: 1 !important; }
+img.resbtn:active { opacity: .6 !important; }
+";
 
         private const string ReaderJsTemplate = @"
         window.__readerRedAnswersVisible = false;
@@ -173,7 +173,6 @@ namespace BookViewer
           for (var i = 0; i < hits.length; i++) {
             var el = hits[i];
             if (isToggleControl(el)) {
-              // If the matched element is a sub-button group or <hsg>, toggle its linked answers too
               if (el.tagName && el.tagName.toLowerCase() === 'hsg') {
                 el.setAttribute('on', turnOn ? 'true' : 'false');
                 el.querySelectorAll('hastext[linkname], has2[name]').forEach(function(child){
@@ -201,10 +200,8 @@ namespace BookViewer
           document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
             if (t === 'teachernotes' || isSmallNoteButton(b)) return;
-            if (!b.classList.contains('sub')) {
-              b.classList.remove('hideBtn');
-              b.style.display = '';
-            }
+            b.classList.remove('hideBtn');
+            b.style.display = '';
             b.setAttribute('data-on', show ? 'true' : 'false');
           });
           var rp = document.querySelector('pane.redAnswer');
@@ -257,8 +254,7 @@ namespace BookViewer
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
             var src = (b.getAttribute('src') || '').toLowerCase();
             if (t === 'teachernotes' || src.indexOf('teachernotes') !== -1) {
-              // Keep small note buttons hidden as intended; only update state and main All-Notes button
-              if (!isSmallNoteButton(b) && !b.classList.contains('sub')) {
+              if (!isSmallNoteButton(b)) {
                 b.classList.remove('hideBtn');
                 b.style.display = '';
               }
@@ -307,8 +303,7 @@ namespace BookViewer
             var lid = h.getAttribute('linkname') || h.getAttribute('name');
             if (lid) window.__toggleByName(lid, turnOn);
           });
-          // Toggle any sub-class buttons associated with this group
-          document.querySelectorAll('img.sub[linkname=""' + id + '""], img.sub[name=""' + id + '""], img.sub[id^=""' + id + '_""]').forEach(function(sb){
+          g.querySelectorAll('img.sub').forEach(function(sb){
             if (isSmallNoteButton(sb)) return;
             sb.style.display = turnOn ? '' : 'none';
             if (turnOn) sb.classList.remove('hideBtn');
@@ -503,10 +498,13 @@ namespace BookViewer
 
           function resolveButtonTargets(b){
             var targets = [];
+            var onclick = b.getAttribute('onclick') || '';
+            var om = onclick.match(/['""]([^'""]+)['""]/);
+            if (om && om[1]) targets.push(om[1]);
             var linkname = b.getAttribute('linkname');
             var name = b.getAttribute('name');
             var id = b.id || '';
-            if (linkname) targets.push(linkname);
+            if (linkname && targets.indexOf(linkname) === -1) targets.push(linkname);
             if (name && targets.indexOf(name) === -1) targets.push(name);
             if (id) {
               var cleanId = id.replace(/(_sub|_btn|_img)$/i, '');
@@ -518,7 +516,6 @@ namespace BookViewer
 
           function wireButtons(){
             document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub').forEach(function(b){
-              // Preserve intended hiding for small note buttons
               if (!isSmallNoteButton(b)) {
                 b.classList.remove('hideBtn');
                 b.style.display = '';
@@ -528,8 +525,8 @@ namespace BookViewer
               b.style.zIndex = '9999';
               if (!b.__bvWired) {
                 b.__bvWired = true;
+                var hasNativeOnclick = !!(b.getAttribute('onclick'));
                 b.addEventListener('click', function(ev){
-                  ev.stopPropagation();
                   if (!isSmallNoteButton(b)) {
                     b.classList.remove('hideBtn');
                     b.style.display = '';
@@ -564,20 +561,34 @@ namespace BookViewer
                     return;
                   }
 
-                  // Check if this button belongs to an <hsg> group directly (and is not a sub-item button targeting its own has2/hastext)
-                  var hasExplicitLink = !!(b.getAttribute('linkname') || b.getAttribute('name'));
-                  if (!b.classList.contains('sub') && !hasExplicitLink) {
-                    var hsg = b.closest ? b.closest('hsg') : null;
-                    if (hsg && hsg.id && typeof window.CH_toggleHSG === 'function') {
-                      window.CH_toggleHSG(hsg.id, ev);
-                      return;
+                  // If native onclick already calls CH_toggleHSG or XN_toggle*, let it run and don't double-toggle
+                  if (hasNativeOnclick) {
+                    ensureRedAnswerPaneVisible();
+                    return;
+                  }
+
+                  // If this is a sub-class button, toggle its own answer target directly (do NOT toggle parent hsg)
+                  if (b.classList.contains('sub')) {
+                    var subOn = !(b.getAttribute('data-on') === 'true');
+                    b.setAttribute('data-on', subOn ? 'true' : 'false');
+                    if (subOn) ensureRedAnswerPaneVisible();
+                    var subTargets = resolveButtonTargets(b);
+                    for (var s = 0; s < subTargets.length; s++) {
+                      window.__toggleByName(subTargets[s], subOn);
                     }
-                    if (b.id) {
-                      var m = b.id.match(/^(.*)_img$/);
-                      if (m && document.getElementById(m[1]) && document.getElementById(m[1]).tagName.toLowerCase() === 'hsg') {
-                        window.CH_toggleHSG(m[1], ev);
-                        return;
-                      }
+                    return;
+                  }
+
+                  var hsg = b.closest ? b.closest('hsg') : null;
+                  if (hsg && hsg.id && typeof window.CH_toggleHSG === 'function') {
+                    window.CH_toggleHSG(hsg.id, ev);
+                    return;
+                  }
+                  if (b.id) {
+                    var m = b.id.match(/^(.*)_img$/);
+                    if (m && document.getElementById(m[1]) && document.getElementById(m[1]).tagName.toLowerCase() === 'hsg') {
+                      window.CH_toggleHSG(m[1], ev);
+                      return;
                     }
                   }
 
