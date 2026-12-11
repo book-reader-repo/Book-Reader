@@ -8,6 +8,18 @@ on:
         required: false
         default: false
         type: boolean
+      platform:
+        description: 'Build platform (ignored when Release build is enabled — builds all)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+          - maccatalyst
+          - windows-x64
+          - windows-arm64
       release_notes:
         description: 'Describe what changed in this build (shown in GitHub Release notes)'
         required: false
@@ -17,6 +29,7 @@ on:
 jobs:
   build-android:
     name: Build Android APK (${{ inputs.release_build && 'Release' || 'Debug' }})
+    if: ${{ inputs.release_build || inputs.platform == 'all' || inputs.platform == 'android' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -77,6 +90,7 @@ jobs:
 
   build-ios:
     name: Build iOS IPA (${{ inputs.release_build && 'Release' || 'Debug' }})
+    if: ${{ inputs.release_build || inputs.platform == 'all' || inputs.platform == 'ios' }}
     runs-on: macos-latest
 
     steps:
@@ -144,6 +158,7 @@ jobs:
   # ============================================================
   build-maccatalyst:
     name: Build macOS App (${{ inputs.release_build && 'Release' || 'Debug' }})
+    if: ${{ inputs.release_build || inputs.platform == 'all' || inputs.platform == 'maccatalyst' }}
     runs-on: macos-latest
 
     steps:
@@ -235,6 +250,7 @@ jobs:
 
   build-windows:
     name: Build Windows x64 App (${{ inputs.release_build && 'Release' || 'Debug' }})
+    if: ${{ inputs.release_build || inputs.platform == 'all' || inputs.platform == 'windows-x64' }}
     runs-on: windows-latest
 
     steps:
@@ -293,6 +309,7 @@ jobs:
 
   build-windows-arm64:
     name: Build Windows ARM64 App (${{ inputs.release_build && 'Release' || 'Debug' }})
+    if: ${{ inputs.release_build || inputs.platform == 'all' || inputs.platform == 'windows-arm64' }}
     runs-on: windows-latest
 
     steps:
