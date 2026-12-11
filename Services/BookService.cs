@@ -58,32 +58,32 @@ namespace BookViewer
             Application.Current?.RequestedTheme == AppTheme.Dark ? "#1C1C1E" : "#E8E8E8";
 
         private const string OverlayCssTemplate = @"
-* { margin: 0; padding: 0; box-sizing: border-box; }
-html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
-body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
-.page-wrapper { display: flex; justify-content: center; align-items: flex-start; }
-.page-container { position: relative; flex-shrink: 0; background: #ffffff; box-shadow: 0 0 20px rgba(0,0,0,0.15); overflow: hidden; transform-origin: top center; }
-#rez { position: relative; }
-.bgcls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-img.bgcls { width: 100%; height: 100%; }
-pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
-.redbtn { cursor: pointer; opacity: .85; }
-.hideBtn { display: none; }
-.tbnote { color: #E40477 !important; }
-.tbnote * { color: #E40477 !important; }
-.hsgbtn { cursor: pointer; }
-pane.redAnswer { pointer-events: none; }
-pane.redAnswer .tbred, pane.redAnswer .tbnote { pointer-events: none; }
-hsg { pointer-events: auto; }
-img.hsgbtn, img.redbtn, img.has2btn,
-img[redanswertype='teacherNotes'], .hsgbtn[redanswertype='teacherNotes'], .has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
-.copyright { display: none !important; }
-tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
-.btn_h, .btn_h_m { display: none !important; }
-img.resbtn { position: absolute !important; cursor: pointer !important; z-index: 9999 !important; display: block !important; visibility: visible !important; pointer-events: auto !important; opacity: 1 !important; }
-img.resbtn:active { opacity: .6 !important; }
-";
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
+        body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+        .page-wrapper { display: flex; justify-content: center; align-items: flex-start; }
+        .page-container { position: relative; flex-shrink: 0; background: #ffffff; box-shadow: 0 0 20px rgba(0,0,0,0.15); overflow: hidden; transform-origin: top center; }
+        #rez { position: relative; }
+        .bgcls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        img.bgcls { width: 100%; height: 100%; }
+        pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
+        .redbtn { cursor: pointer; opacity: .85; }
+        .hideBtn { display: none; }
+        .tbnote { color: #E40477 !important; }
+        .tbnote * { color: #E40477 !important; }
+        .hsgbtn { cursor: pointer; }
+        pane.redAnswer { pointer-events: none; }
+        pane.redAnswer .tbred, pane.redAnswer .tbnote { pointer-events: none; }
+        hsg { pointer-events: auto; }
+        img.hsgbtn, img.redbtn, img.has2btn,
+        img[redanswertype='teacherNotes'], .hsgbtn[redanswertype='teacherNotes'], .has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
+        .copyright { display: none !important; }
+        tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
+        .btn_h, .btn_h_m { display: none !important; }
+        img.resbtn { position: absolute !important; cursor: pointer !important; z-index: 9999 !important; display: block !important; visibility: visible !important; pointer-events: auto !important; opacity: 1 !important; }
+        img.resbtn:active { opacity: .6 !important; }
+        ";
 
         private const string ReaderJsTemplate = @"
         window.__readerRedAnswersVisible = false;
@@ -124,6 +124,22 @@ img.resbtn:active { opacity: .6 !important; }
           return t === 'teachernotes' || src.indexOf('teachernotes') !== -1 || id.indexOf('note') !== -1 || name.indexOf('note') !== -1 || lid.indexOf('note') !== -1;
         }
 
+        function isSmallNoteButton(el){
+          if (!el || !el.tagName || el.tagName.toLowerCase() !== 'img') return false;
+          if (!isNotesElement(el)) return false;
+          var src = (el.getAttribute('src') || '').toLowerCase();
+          var id = (el.id || '').toLowerCase();
+          var name = (el.getAttribute('name') || '').toLowerCase();
+          var lid = (el.getAttribute('linkname') || '').toLowerCase();
+          if (id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('all') !== -1) return false;
+          return el.classList.contains('sub') ||
+                 el.classList.contains('hideBtn') ||
+                 el.classList.contains('btn_h') ||
+                 el.classList.contains('btn_h_m') ||
+                 !!(el.closest && el.closest('hsg')) ||
+                 src.indexOf('_s.') !== -1;
+        }
+
         function isAllButton(el){
           if (!el) return false;
           var id = (el.id || '').toLowerCase();
@@ -131,24 +147,8 @@ img.resbtn:active { opacity: .6 !important; }
           var lid = (el.getAttribute('linkname') || '').toLowerCase();
           var src = (el.getAttribute('src') || '').toLowerCase();
           if (id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('all') !== -1) return true;
-          // Top-level teacherNotes.svg button (not a .sub button and not inside an <hsg> group) acts as All Notes
-          if (isNotesElement(el) && !el.classList.contains('sub') && !(el.closest && el.closest('hsg'))) {
-            var hasTarget = !!(el.getAttribute('linkname') || el.getAttribute('name'));
-            if (!hasTarget || src.indexOf('teachernotes.svg') !== -1 || src.indexOf('teachernotes_o.svg') !== -1) return true;
-          }
+          if (isNotesElement(el) && !isSmallNoteButton(el)) return true;
           return false;
-        }
-
-        function isSmallNoteButton(el){
-          if (!el || !el.tagName || el.tagName.toLowerCase() !== 'img') return false;
-          if (!isNotesElement(el)) return false;
-          if (isAllButton(el)) return false;
-          var src = (el.getAttribute('src') || '').toLowerCase();
-          return el.classList.contains('sub') ||
-                 el.classList.contains('hideBtn') ||
-                 !!(el.closest && el.closest('hsg')) ||
-                 src.indexOf('_s.') !== -1 ||
-                 el.style.display === 'none';
         }
 
         function setButtonVisualState(b, isOn){
@@ -497,7 +497,7 @@ img.resbtn:active { opacity: .6 !important; }
             if (!sp) { window.__lastSplitPaneLog = 'no element for id=' + id; return; }
             var info = window.getSplitPaneInfo(sp);
             window.__lastSplitPaneLog = 'info=' + JSON.stringify(info);
-            var url = 'bookviewer://splitpane-open' + '?bookUID=' + encodeURIComponent(info.bookUID) + '&section=' + encodeURIComponent(info.section) + '&unit=' + encodeURIComponent(info.unit) + '&step=' + encodeURIComponent(info.step);
+            var url = 'bookviewer://splitpane-open' + '?bookUID=' + encodeURIComponent(info.bookUID) + '§ion=' + encodeURIComponent(info.section) + '&unit=' + encodeURIComponent(info.unit) + '&step=' + encodeURIComponent(info.step);
             window.__lastSplitPaneLog += ' url=' + url;
             try { window.location.href = url; } catch(e){ window.__lastSplitPaneLog += ' err=' + e; }
           }
