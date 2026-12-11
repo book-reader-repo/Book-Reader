@@ -56,7 +56,6 @@ namespace BookViewer
 
         private static string SurroundColor =>
             Application.Current?.RequestedTheme == AppTheme.Dark ? "#1C1C1E" : "#E8E8E8";
-
         private const string OverlayCssTemplate = @"
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
@@ -68,30 +67,12 @@ namespace BookViewer
         img.bgcls { width: 100%; height: 100%; }
         pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
         pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
-        pane.redAnswer { display: block !important; visibility: visible !important; }
-        .redbtn { cursor: pointer; opacity: .85; }
-        .hsgbtn { cursor: pointer; }
-        pane.redAnswer { pointer-events: none; }
+        pane.redAnswer { display: block !important; visibility: visible !important; pointer-events: none; }
         pane.redAnswer .tbred { pointer-events: none; }
+        .redbtn, .hsgbtn { cursor: pointer; }
         hsg { pointer-events: auto; }
-        img[src*='teacherNotes.svg']:not([src*='redlayerAll']):not([src*='redlayerNone']),
-        img[src*='teacherNotes_o.svg']:not([src*='redlayerAll']):not([src*='redlayerNone']),
-        hsg[redanswertype='teacherNotes']:not([data-all-notes='true']):not([id*='all']) > img.hsgbtn,
-        hsg[redanswertype='teacherNotes']:not([data-all-notes='true']):not([id*='all']) > img.redbtn,
-        hsg[redanswertype='teacherNotes']:not([data-all-notes='true']):not([id*='all']) > img.has2btn,
-        img.hsgbtn[redanswertype='teacherNotes']:not([src*='redlayerAll']):not([src*='redlayerNone']),
-        img.redbtn[redanswertype='teacherNotes']:not([src*='redlayerAll']):not([src*='redlayerNone']),
-        img.has2btn[redanswertype='teacherNotes']:not([src*='redlayerAll']):not([src*='redlayerNone']) {
-          display: none !important;
-          visibility: hidden !important;
-          pointer-events: none !important;
-        }
-        img[src*='redlayerAll.svg'],
-        img[src*='redlayerNone.svg'] {
-          display: block !important;
-          visibility: visible !important;
-          pointer-events: auto !important;
-        }
+        .tbnote { color: #E40477 !important; }
+        .tbnote * { color: #E40477 !important; }
         .copyright { display: none !important; }
         tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
         .btn_h, .btn_h_m { display: none !important; }
@@ -162,31 +143,23 @@ namespace BookViewer
         };
         
         window.__setRedAnswers = function(show){
-          window.__readerRedAnswersVisible = true;
-          var rp = document.querySelector('pane.redAnswer');
-          if (rp) {
-            rp.style.display = 'block';
-            rp.style.visibility = 'visible';
-          }
-          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
-            var src = (b.getAttribute('src') || '').toLowerCase();
-            var isAllNotes = src.indexOf('redlayerall.svg') !== -1 || src.indexOf('redlayernone.svg') !== -1;
-            var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t === 'teachernotes' && !isAllNotes) {
-              b.style.display = 'none';
-              b.style.visibility = 'hidden';
-              b.style.pointerEvents = 'none';
-              return;
-            }
-            b.classList.remove('hideBtn');
-            b.style.display = '';
-            b.style.visibility = 'visible';
-            b.style.pointerEvents = 'auto';
-          });
-          document.querySelectorAll('svg.tbred, .tbred, has2').forEach(function(el){
-            el.style.display = '';
-            el.style.visibility = 'visible';
-          });
+              window.__readerRedAnswersVisible = true;
+              var rp = document.querySelector('pane.redAnswer');
+              if (rp) {
+                rp.style.display = 'block';
+                rp.style.visibility = 'visible';
+              }
+              document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
+                b.classList.remove('hideBtn');
+                b.style.display = '';
+                b.style.visibility = 'visible';
+                b.style.pointerEvents = 'auto';
+              });
+              document.querySelectorAll('svg.tbred, .tbred, has2').forEach(function(el){
+                el.style.display = '';
+                el.style.visibility = 'visible';
+              });
+            };
           document.querySelectorAll('[name], [linkname]').forEach(function(el){
             var lid = el.getAttribute('name') || el.getAttribute('linkname');
             if (lid && document.querySelector('[linkname=""' + lid + '""].redbtn, [linkname=""' + lid + '""].has2btn, [linkname=""' + lid + '""].hsgbtn')) {
@@ -407,17 +380,9 @@ namespace BookViewer
         (function(){
           function makeClickable(){
             document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
-              var src = (b.getAttribute('src') || '').toLowerCase();
-              var isAllNotes = src.indexOf('redlayerall.svg') !== -1 || src.indexOf('redlayernone.svg') !== -1;
-              var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-              if (t === 'teachernotes' && !isAllNotes) {
-                b.style.display = 'none';
-                b.style.visibility = 'hidden';
-                b.style.pointerEvents = 'none';
-                return;
-              }
               b.classList.remove('hideBtn');
               b.style.display = '';
+              b.style.visibility = 'visible';
               b.style.pointerEvents = 'auto';
               b.style.cursor = 'pointer';
               b.style.zIndex = '9999';
