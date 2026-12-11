@@ -73,14 +73,12 @@ pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
 .tbnote { color: #E40477 !important; }
 .tbnote * { color: #E40477 !important; }
 svg.tbnote[name^='red2_'] { display: none !important; }
-img[redanswertype='teacherNotes']:not([id*='all']):not([id*='All']),
-.hsgbtn[redanswertype='teacherNotes']:not([id*='all']):not([id*='All']),
-.has2btn[redanswertype='teacherNotes']:not([id*='all']):not([id*='All']) { display: none !important; }
 .hsgbtn { cursor: pointer; }
 pane.redAnswer { pointer-events: none; }
 pane.redAnswer .tbred { pointer-events: none; }
 hsg { pointer-events: auto; }
-img.hsgbtn[redanswertype='teacherNotes'], img.redbtn[redanswertype='teacherNotes'], img.has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
+img.hsgbtn, img.redbtn, img.has2btn,
+img[redanswertype='teacherNotes'], .hsgbtn[redanswertype='teacherNotes'], .has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
 .copyright { display: none !important; }
 tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
 .btn_h, .btn_h_m { display: none !important; }
@@ -151,22 +149,19 @@ img.resbtn:active { opacity: .6 !important; }
         };
         
         window.__setRedAnswers = function(show){
-          window.__readerRedAnswersVisible = true;
+          window.__readerRedAnswersVisible = !!show;
           document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
-            var id = (b.id || '').toLowerCase();
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t === 'teachernotes' && id.indexOf('all') === -1) {
-              b.style.display = 'none';
-              return;
-            }
+            if (t === 'teachernotes') return;
             rememberDisplay(b);
-            b.classList.remove('hideBtn');
-            if (b.style.display === 'none') b.style.display = '';
+            if (show) { b.classList.remove('hideBtn'); if (b.style.display === 'none') b.style.display = ''; }
+            else { b.classList.add('hideBtn'); b.style.display = 'none'; }
           });
           var rp = document.querySelector('pane.redAnswer');
           if (rp) {
             rememberDisplay(rp);
-            if (rp.style.display === 'none') rp.style.display = '';
+            if (show || window.__readerNotesVisible) { if (rp.style.display === 'none') rp.style.display = ''; }
+            else rp.style.display = 'none';
           }
           document.querySelectorAll('svg.tbred, .tbred, has2').forEach(function(el){
             var tn = el.closest ? el.closest('hsg[redanswertype=""teacherNotes""]') : null;
@@ -175,22 +170,26 @@ img.resbtn:active { opacity: .6 !important; }
             var p = el.parentElement;
             while (p && p !== document.body) {
               var cls = (p.className || '') + '';
-              if (cls.indexOf('tbred') !== -1) { target = p; break; }
+              if (cls.indexOf('tbnote') !== -1 || cls.indexOf('tbred') !== -1) { target = p; break; }
               p = p.parentElement;
             }
-            if (!target && el.parentElement) {
-              var pcls = (el.parentElement.className || '') + '';
-              if (pcls.indexOf('tbred') !== -1) target = el.parentElement;
-            }
-            if (!target) target = el;
             rememberDisplay(target);
-            if (target.style.display === 'none') target.style.display = '';
+            target.style.display = show ? '' : 'none';
+          });
+          document.querySelectorAll('hsg').forEach(function(h){
+            var t = (h.getAttribute('redanswertype') || h.getAttribute('redAnswerType') || '').toLowerCase();
+            if (t === 'teachernotes') return;
+            h.setAttribute('on', show ? 'true' : 'false');
+            h.querySelectorAll('hastext[linkname]').forEach(function(ht){
+              var lid = ht.getAttribute('linkname');
+              if (lid) window.__toggleByName(lid, !!show);
+            });
           });
           document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname]').forEach(function(b){
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
             if (t === 'teachernotes') return;
             var lid = b.getAttribute('linkname');
-            if (lid) window.__toggleByName(lid, true);
+            if (lid) window.__toggleByName(lid, !!show);
           });
         };
         
@@ -214,7 +213,7 @@ img.resbtn:active { opacity: .6 !important; }
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
             if (t !== 'teachernotes') return;
             var lid = b.getAttribute('linkname') || b.id;
-            if (lid) window.__toggleByName(lid, show);
+            if (lid) window.__toggleByName(lid, !!show);
           });
         };
         
@@ -395,19 +394,36 @@ img.resbtn:active { opacity: .6 !important; }
         };
         
         (function(){
-          function makeClickable(){
+          function wireButtons(){
             document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
-              var id = (b.id || '').toLowerCase();
-              var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-              if (t === 'teachernotes' && id.indexOf('all') === -1) {
-                b.style.display = 'none';
-                return;
-              }
               b.classList.remove('hideBtn');
               b.style.display = '';
               b.style.pointerEvents = 'auto';
               b.style.cursor = 'pointer';
               b.style.zIndex = '9999';
+              if (!b.__bvWired) {
+                b.__bvWired = true;
+                b.addEventListener('click', function(ev){
+                  var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
+                  var lid = b.getAttribute('linkname');
+                  var hsg = b.closest ? b.closest('hsg') : null;
+                  if (hsg && hsg.id && typeof window.CH_toggleHSG === 'function') {
+                    window.CH_toggleHSG(hsg.id, ev);
+                    return;
+                  }
+                  if (b.id) {
+                    var m = b.id.match(/^(.*)_img$/);
+                    if (m && document.getElementById(m[1]) && document.getElementById(m[1]).tagName.toLowerCase() === 'hsg') {
+                      window.CH_toggleHSG(m[1], ev);
+                      return;
+                    }
+                  }
+                  if (lid) {
+                    var currentlyShown = (t === 'teachernotes') ? window.__readerNotesVisible : window.__readerRedAnswersVisible;
+                    window.__toggleByName(lid, !currentlyShown);
+                  }
+                }, false);
+              }
             });
             document.querySelectorAll('splitpane.ext img, assessment img, exercise img').forEach(function(b){
               b.style.pointerEvents = 'auto';
@@ -415,11 +431,11 @@ img.resbtn:active { opacity: .6 !important; }
               b.style.zIndex = '9999';
             });
           }
-          makeClickable();
-          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', makeClickable);
-          window.addEventListener('load', makeClickable);
-          setTimeout(makeClickable, 200);
-          setTimeout(makeClickable, 800);
+          wireButtons();
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireButtons);
+          window.addEventListener('load', wireButtons);
+          setTimeout(wireButtons, 200);
+          setTimeout(wireButtons, 800);
         })();
         
         window.CH_RemoveHSGroup = function(){};
