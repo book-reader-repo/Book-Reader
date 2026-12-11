@@ -127,6 +127,12 @@ namespace BookViewer.Views
             LoadBooks();
         }
 
+        private static string GetBookPrefPrefix(string bookFolder)
+        {
+            var key = Path.GetFileName(bookFolder?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
+            return string.IsNullOrEmpty(key) ? "BookProgress_default" : $"BookProgress_{key}";
+        }
+
         private void LoadBooks()
         {
             _allBooks.Clear();
@@ -219,10 +225,23 @@ namespace BookViewer.Views
                 ?? _allBooks.First();
 
             ContinueTitleLabel.Text = _continueReadingBook.DisplayName;
-            int unitCount = _continueReadingBook.Data?.Units?.Count ?? 0;
-            ContinueSubtitleLabel.Text = unitCount > 0
-                ? $"{_continueReadingBook.BookIdLabel}  •  {unitCount} Units"
-                : _continueReadingBook.BookIdLabel;
+
+            var prefix = GetBookPrefPrefix(_continueReadingBook.FolderPath);
+            int savedPageIndex = Preferences.Default.Get($"{prefix}_PageIndex", -1);
+            int savedTotalPages = Preferences.Default.Get($"{prefix}_TotalPages", 0);
+
+            if (savedPageIndex >= 0 && savedTotalPages > 0)
+            {
+                ContinueSubtitleLabel.Text = $"{_continueReadingBook.BookIdLabel}  •  Page {savedPageIndex + 1} of {savedTotalPages}";
+            }
+            else
+            {
+                int unitCount = _continueReadingBook.Data?.Units?.Count ?? 0;
+                ContinueSubtitleLabel.Text = unitCount > 0
+                    ? $"{_continueReadingBook.BookIdLabel}  •  {unitCount} Units"
+                    : _continueReadingBook.BookIdLabel;
+            }
+
             ContinueCoverImage.Source = _continueReadingBook.CoverImageSource;
             ContinueReadingCard.IsVisible = true;
         }
@@ -384,11 +403,42 @@ namespace BookViewer.Views
             }
         }
 
+        private async Task ResumeReadingAsync(LibraryBook book)
+        {
+            if (book == null) return;
+            try
+            {
+                Preferences.Default.Set(LastOpenedBookFolderKey, book.FolderPath);
+
+                var prefix = GetBookPrefPrefix(book.FolderPath);
+                int savedPageIndex = Preferences.Default.Get($"{prefix}_PageIndex", -1);
+                string savedSectionId = Preferences.Default.Get($"{prefix}_SectionId", "");
+                int savedStep = Preferences.Default.Get($"{prefix}_Step", 0);
+
+                if (savedPageIndex >= 0)
+                {
+                    var viewer = BookViewerPage.CreateAtPageIndex(
+                        book.FolderPath,
+                        savedPageIndex,
+                        savedSectionId,
+                        savedStep);
+                    await Navigation.PushAsync(viewer);
+                    return;
+                }
+
+                await OpenBookAsync(book);
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Error", ex.Message, "OK");
+            }
+        }
+
         private async void OnContinueReadingTapped(object sender, TappedEventArgs e)
-            => await OpenBookAsync(_continueReadingBook);
+            => await ResumeReadingAsync(_continueReadingBook);
 
         private async void OnContinueReadingClicked(object sender, EventArgs e)
-            => await OpenBookAsync(_continueReadingBook);
+            => await ResumeReadingAsync(_continueReadingBook);
 
         private async void OnBookTapped(object sender, TappedEventArgs e)
         {
@@ -487,6 +537,12 @@ namespace BookViewer.Views
                     {
                         if (Directory.Exists(book.FolderPath))
                             Directory.Delete(book.FolderPath, true);
+
+                        var prefix = GetBookPrefPrefix(book.FolderPath);
+                        Preferences.Default.Remove($"{prefix}_PageIndex");
+                        Preferences.Default.Remove($"{prefix}_TotalPages");
+                        Preferences.Default.Remove($"{prefix}_SectionId");
+                        Preferences.Default.Remove($"{prefix}_Step");
 
                         _allBooks.Remove(book);
                         _books.Remove(book);
