@@ -143,7 +143,6 @@ img.resbtn:active { opacity: .6 !important; }
           if (!el || !el.tagName || el.tagName.toLowerCase() !== 'img') return false;
           if (!isNotesElement(el)) return false;
           if (isAllButton(el)) return false;
-          // Small note buttons are sub-buttons, inside an <hsg>, or explicitly marked hideBtn / _s
           var src = (el.getAttribute('src') || '').toLowerCase();
           return el.classList.contains('sub') ||
                  el.classList.contains('hideBtn') ||
@@ -294,7 +293,7 @@ img.resbtn:active { opacity: .6 !important; }
           if (rp && !show && !window.__readerRedAnswersVisible) {
             rp.style.display = 'none';
           }
-          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub').forEach(function(b){
+          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub, img[redanswertype=""teacherNotes""], img[src*=""teacherNotes""]').forEach(function(b){
             if (!isNotesElement(b)) return;
             if (isAllButton(b)) {
               b.classList.remove('hideBtn');
@@ -314,8 +313,9 @@ img.resbtn:active { opacity: .6 !important; }
               if (lid) window.__toggleByName(lid, turnOn);
             });
           });
-          document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname], img.sub[linkname], img.sub[name]').forEach(function(b){
-            if (!isNotesElement(b)) return;
+          // Only toggle by linkname/name for individual note buttons, NOT the All Notes button itself
+          document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname], img.sub[linkname], img.sub[name], img[redanswertype=""teacherNotes""]').forEach(function(b){
+            if (!isNotesElement(b) || isAllButton(b)) return;
             var lid = b.getAttribute('linkname') || b.getAttribute('name') || b.id;
             if (lid) window.__toggleByName(lid, !!show);
           });
@@ -555,6 +555,8 @@ img.resbtn:active { opacity: .6 !important; }
                   }
 
                   if (isNotesElement(b)) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
                     if (isAllButton(b)) {
                       var nextAllNotes = !(b.getAttribute('data-on') === 'true' || window.__readerNotesVisible);
                       setButtonVisualState(b, nextAllNotes);
@@ -577,6 +579,8 @@ img.resbtn:active { opacity: .6 !important; }
                   }
 
                   if (isAllButton(b)) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
                     var nextAll = !(b.getAttribute('data-on') === 'true' || window.__readerRedAnswersVisible);
                     setButtonVisualState(b, nextAll);
                     window.__setRedAnswers(nextAll);
