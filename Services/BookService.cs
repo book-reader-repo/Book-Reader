@@ -1872,4 +1872,3 @@ img.resbtn:active { opacity: .6 !important; }
         public void ToggleAnswers(bool show) { OnToggleAnswersRequested?.Invoke(this, show); OnStatusChanged?.Invoke(this, show ? "Answers shown" : "Answers hidden"); }
     }
 }
-```[cite: 1]
