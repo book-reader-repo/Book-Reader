@@ -11,6 +11,8 @@ namespace BookViewer.Views;
 
 public partial class BookViewerPage : ContentPage
 {
+    private const string LastOpenedBookFolderKey = "LastOpenedBookFolder";
+
     private readonly BookService _bookService = new();
     private bool _isFocusMode = false;
     private string _currentContentHtml = "";
@@ -18,6 +20,7 @@ public partial class BookViewerPage : ContentPage
     private int _startFolio = 1;
     private string _targetSectionId = "";
     private int _targetStep = 0;
+    private int _targetPageIndex = -1;
 
     private static readonly object _logLock = new object();
     private static string _logFilePath = "";
@@ -52,6 +55,49 @@ public partial class BookViewerPage : ContentPage
         catch { }
     }
 
+    private static string GetBookPrefPrefix(string bookFolder)
+    {
+        var key = Path.GetFileName(bookFolder?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
+        return string.IsNullOrEmpty(key) ? "BookProgress_default" : $"BookProgress_{key}";
+    }
+
+    private void SaveReadingProgress()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(_bookService.CurrentBookPath) || _bookService.PageFiles.Count == 0)
+                return;
+
+            int idx = _bookService.CurrentPageIndex;
+            if (idx < 0 || idx >= _bookService.PageFiles.Count)
+                return;
+
+            var pageFile = _bookService.PageFiles[idx];
+            var sectionDir = Path.GetFileName(Path.GetDirectoryName(pageFile) ?? "");
+            var stepName = Path.GetFileNameWithoutExtension(pageFile);
+            int step = 0;
+            var m = Regex.Match(stepName ?? "", @"(\d+)");
+            if (m.Success) int.TryParse(m.Groups[1].Value, out step);
+
+            var prefix = GetBookPrefPrefix(_bookService.CurrentBookPath);
+            Preferences.Default.Set(LastOpenedBookFolderKey, _bookService.CurrentBookPath);
+            Preferences.Default.Set($"{prefix}_PageIndex", idx);
+            Preferences.Default.Set($"{prefix}_TotalPages", _bookService.PageFiles.Count);
+            Preferences.Default.Set($"{prefix}_SectionId", sectionDir);
+            Preferences.Default.Set($"{prefix}_Step", step);
+        }
+        catch (Exception ex)
+        {
+            Log($"SaveReadingProgress err: {ex.Message}");
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        SaveReadingProgress();
+    }
+
     public BookViewerPage(string bookFolder, int startFolio)
     {
         InitializeComponent();
@@ -72,6 +118,7 @@ public partial class BookViewerPage : ContentPage
         _bookService.OnPageChanged += async (s, content) =>
         {
             _currentContentHtml = content;
+            SaveReadingProgress();
 
             if (_bookService.TwoPageSpread)
             {
@@ -145,7 +192,13 @@ public partial class BookViewerPage : ContentPage
 
             UpdateSideBySideButton(_bookService.TwoPageSpread);
 
-            Log($"Loaded. targetSection='{_targetSectionId}' targetStep={_targetStep} startFolio={_startFolio} totalPages={_bookService.PageFiles.Count}");
+            Log($"Loaded. targetIndex={_targetPageIndex} targetSection='{_targetSectionId}' targetStep={_targetStep} startFolio={_startFolio} totalPages={_bookService.PageFiles.Count}");
+
+            if (_targetPageIndex >= 0 && _targetPageIndex < _bookService.PageFiles.Count)
+            {
+                await _bookService.LoadPageAsync(_targetPageIndex);
+                return;
+            }
 
             if (!string.IsNullOrEmpty(_targetSectionId) && _targetStep > 0)
             {
@@ -191,6 +244,7 @@ public partial class BookViewerPage : ContentPage
                 }
             }
 
+            SaveReadingProgress();
             Log("No target matched — leaving on page 0");
         };
     }
@@ -206,6 +260,13 @@ public partial class BookViewerPage : ContentPage
     {
         _targetSectionId = sectionId;
         _targetStep = step;
+    }
+
+    public static BookViewerPage CreateAtPageIndex(string bookFolder, int pageIndex, string sectionId = "", int step = 0)
+    {
+        var page = new BookViewerPage(bookFolder, sectionId, step, 0);
+        page._targetPageIndex = pageIndex;
+        return page;
     }
 
     private void OnToggleFocusModeClicked(object sender, EventArgs e)
