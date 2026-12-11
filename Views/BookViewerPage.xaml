@@ -124,16 +124,10 @@
                                 </HorizontalStackLayout>
                             </Border>
 
-                            <!-- 2. Study Overlays (Notes & Answers) -->
-                            <Button x:Name="TeacherNotesButton"
-                                    Text="✎ Notes"
-                                    Clicked="OnTeacherNotesClicked"
-                                    Style="{StaticResource TintedChip}"
-                                    IsEnabled="False"/>
-
-                            <Button x:Name="StudentAnswersButton"
-                                    Text="✓ Answers"
-                                    Clicked="OnStudentAnswersClicked"
+                            <!-- 2. Export PDF -->
+                            <Button x:Name="ExportPdfButton"
+                                    Text="⤓ Export PDF"
+                                    Clicked="OnExportPdfClicked"
                                     Style="{StaticResource TintedChip}"
                                     IsEnabled="False"/>
 
