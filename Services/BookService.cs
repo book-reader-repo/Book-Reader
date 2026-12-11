@@ -58,32 +58,31 @@ namespace BookViewer
             Application.Current?.RequestedTheme == AppTheme.Dark ? "#1C1C1E" : "#E8E8E8";
 
         private const string OverlayCssTemplate = @"
-* { margin: 0; padding: 0; box-sizing: border-box; }
-html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
-body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
-.page-wrapper { display: flex; justify-content: center; align-items: flex-start; }
-.page-container { position: relative; flex-shrink: 0; background: #ffffff; box-shadow: 0 0 20px rgba(0,0,0,0.15); overflow: hidden; transform-origin: top center; }
-#rez { position: relative; }
-.bgcls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-img.bgcls { width: 100%; height: 100%; }
-pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
-.redbtn { cursor: pointer; opacity: .85; }
-.hideBtn { display: none; }
-.tbred { color: #E40477 !important; }
-.tbnote { color: #E40477 !important; }
-.tbnote * { color: #E40477 !important; }
-.hsgbtn { cursor: pointer; }
-pane.redAnswer { pointer-events: none; }
-pane.redAnswer .tbred { pointer-events: none; }
-hsg { pointer-events: auto; }
-img.hsgbtn[redanswertype='teacherNotes'], img.redbtn[redanswertype='teacherNotes'], img.has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
-.copyright { display: none !important; }
-tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
-.btn_h, .btn_h_m { display: none !important; }
-img.resbtn { position: absolute !important; cursor: pointer !important; z-index: 9999 !important; width: 32px !important; height: 32px !important; display: block !important; visibility: visible !important; pointer-events: auto !important; opacity: 1 !important; }
-img.resbtn:active { opacity: .6 !important; }
-";
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: auto; background: #E8E8E8; -webkit-font-smoothing: antialiased; }
+        body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+        .page-wrapper { display: flex; justify-content: center; align-items: flex-start; }
+        .page-container { position: relative; flex-shrink: 0; background: #ffffff; box-shadow: 0 0 20px rgba(0,0,0,0.15); overflow: hidden; transform-origin: top center; }
+        #rez { position: relative; }
+        .bgcls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        img.bgcls { width: 100%; height: 100%; }
+        pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
+        .redbtn { cursor: pointer; opacity: .85; }
+        .hideBtn { display: none; }
+        .tbnote { color: #E40477 !important; }
+        .tbnote * { color: #E40477 !important; }
+        .hsgbtn { cursor: pointer; }
+        pane.redAnswer { pointer-events: none; }
+        pane.redAnswer .tbred { pointer-events: none; }
+        hsg { pointer-events: auto; }
+        img.hsgbtn[redanswertype='teacherNotes'], img.redbtn[redanswertype='teacherNotes'], img.has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
+        .copyright { display: none !important; }
+        tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
+        .btn_h, .btn_h_m { display: none !important; }
+        img.resbtn { position: absolute !important; cursor: pointer !important; z-index: 9999 !important; display: block !important; visibility: visible !important; pointer-events: auto !important; opacity: 1 !important; }
+        img.resbtn:active { opacity: .6 !important; }
+        ";
 
         private const string ReaderJsTemplate = @"
         window.__readerRedAnswersVisible = false;
