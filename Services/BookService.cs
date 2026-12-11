@@ -68,16 +68,16 @@ body { display: flex; justify-content: center; align-items: flex-start; min-heig
 img.bgcls { width: 100%; height: 100%; }
 pane { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 pane.base > *, pane.redAnswer > *, pane.ori > * { position: absolute; }
-.redbtn { cursor: pointer; opacity: .85; }
-.hideBtn { display: none; }
+.redbtn, .hsgbtn, .has2btn { cursor: pointer; opacity: .85; }
+.sub, .hideBtn, hsg img.sub, hsg img.redbtn, hsg img.has2btn,
+img[redanswertype='teacherNotes'] { display: none !important; pointer-events: none !important; }
+img[data-all-btn='true'] { display: block !important; cursor: pointer !important; opacity: .85; pointer-events: auto !important; z-index: 9999 !important; }
 .tbnote { color: #E40477 !important; }
 .tbnote * { color: #E40477 !important; }
-.hsgbtn { cursor: pointer; }
 pane.redAnswer { pointer-events: none; }
 pane.redAnswer .tbred, pane.redAnswer .tbnote { pointer-events: none; }
 hsg { pointer-events: auto; }
-img.hsgbtn, img.redbtn, img.has2btn,
-img[redanswertype='teacherNotes'], .hsgbtn[redanswertype='teacherNotes'], .has2btn[redanswertype='teacherNotes'] { pointer-events: auto !important; cursor: pointer !important; }
+img.hsgbtn, img.redbtn, img.has2btn { pointer-events: auto !important; cursor: pointer !important; }
 .copyright { display: none !important; }
 tohide, tohide *, splitpane tohide, splitpane tohide * { display: none !important; visibility: hidden !important; }
 .btn_h, .btn_h_m { display: none !important; }
@@ -146,9 +146,22 @@ img.resbtn:active { opacity: .6 !important; }
           var name = (el.getAttribute('name') || '').toLowerCase();
           var lid = (el.getAttribute('linkname') || '').toLowerCase();
           var src = (el.getAttribute('src') || '').toLowerCase();
-          if (id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('all') !== -1) return true;
+          if (id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('all') !== -1 || src.indexOf('redlayer') !== -1) return true;
           if (isNotesElement(el) && !isSmallNoteButton(el)) return true;
           return false;
+        }
+
+        function isSubOrHiddenButton(el){
+          if (!el || !el.tagName || el.tagName.toLowerCase() !== 'img') return false;
+          if (isAllButton(el)) return false;
+          if (isSmallNoteButton(el)) return true;
+          var src = (el.getAttribute('src') || '').toLowerCase();
+          return el.classList.contains('sub') ||
+                 el.classList.contains('hideBtn') ||
+                 el.classList.contains('btn_h') ||
+                 el.classList.contains('btn_h_m') ||
+                 !!(el.closest && el.closest('hsg')) ||
+                 src.indexOf('_s.') !== -1;
         }
 
         function setButtonVisualState(b, isOn){
@@ -240,9 +253,15 @@ img.resbtn:active { opacity: .6 !important; }
 
         window.__setRedAnswers = function(show){
           window.__readerRedAnswersVisible = !!show;
-          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub').forEach(function(b){
-            if (isNotesElement(b) || isSmallNoteButton(b)) return;
-            if (!b.classList.contains('sub')) {
+          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub, img[redanswertype=""studentAnswer""]').forEach(function(b){
+            if (isNotesElement(b)) return;
+            if (isAllButton(b)) {
+              b.setAttribute('data-all-btn', 'true');
+              b.classList.remove('hideBtn');
+              b.style.display = '';
+            } else if (isSubOrHiddenButton(b)) {
+              b.style.display = 'none';
+            } else {
               b.classList.remove('hideBtn');
               b.style.display = '';
             }
@@ -273,14 +292,17 @@ img.resbtn:active { opacity: .6 !important; }
             if (isNotesElement(h)) return;
             h.setAttribute('on', show ? 'true' : 'false');
             var hImg = document.getElementById(h.id + '_img');
-            if (hImg) setButtonVisualState(hImg, !!show);
+            if (hImg) {
+              setButtonVisualState(hImg, !!show);
+              if (isSubOrHiddenButton(hImg)) hImg.style.display = 'none';
+            }
             h.querySelectorAll('hastext[linkname], has2[name]').forEach(function(ht){
               var lid = ht.getAttribute('linkname') || ht.getAttribute('name');
               if (lid) window.__toggleByName(lid, !!show);
             });
           });
           document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname], img.sub[linkname], img.sub[name]').forEach(function(b){
-            if (isNotesElement(b) || isSmallNoteButton(b)) return;
+            if (isNotesElement(b) || isAllButton(b)) return;
             var lid = b.getAttribute('linkname') || b.getAttribute('name');
             if (lid) window.__toggleByName(lid, !!show);
           });
@@ -293,10 +315,12 @@ img.resbtn:active { opacity: .6 !important; }
           document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub, img[redanswertype=""teacherNotes""], img[src*=""teacherNotes""]').forEach(function(b){
             if (!isNotesElement(b)) return;
             if (isAllButton(b)) {
+              b.setAttribute('data-all-btn', 'true');
               b.classList.remove('hideBtn');
               b.style.display = '';
               setButtonVisualState(b, !!show);
             } else {
+              b.style.display = 'none';
               setButtonVisualState(b, !!show);
             }
           });
@@ -346,16 +370,18 @@ img.resbtn:active { opacity: .6 !important; }
             if (lid) window.__toggleByName(lid, turnOn);
           });
           g.querySelectorAll('img.sub').forEach(function(sb){
-            if (isSmallNoteButton(sb)) return;
-            sb.style.display = turnOn ? '' : 'none';
-            if (turnOn) sb.classList.remove('hideBtn');
             setButtonVisualState(sb, turnOn);
+            sb.style.display = 'none';
           });
           var img = document.getElementById(id + '_img');
-          if (img && !isSmallNoteButton(img)) {
-            img.classList.remove('hideBtn');
-            img.style.display = '';
+          if (img) {
             setButtonVisualState(img, turnOn);
+            if (isSubOrHiddenButton(img)) {
+              img.style.display = 'none';
+            } else {
+              img.classList.remove('hideBtn');
+              img.style.display = '';
+            }
           }
         };
 
@@ -363,10 +389,14 @@ img.resbtn:active { opacity: .6 !important; }
           var btn = document.getElementById(id);
           var isOn = btn && (btn.getAttribute('data-on') === 'true' || btn.getAttribute('on') === 'true');
           var turnOn = !isOn;
-          if (btn && !isSmallNoteButton(btn)) {
-            btn.classList.remove('hideBtn');
-            btn.style.display = '';
+          if (btn) {
             setButtonVisualState(btn, turnOn);
+            if (isSubOrHiddenButton(btn)) {
+              btn.style.display = 'none';
+            } else {
+              btn.classList.remove('hideBtn');
+              btn.style.display = '';
+            }
           }
           window.__toggleByName(id, turnOn);
         };
@@ -375,10 +405,14 @@ img.resbtn:active { opacity: .6 !important; }
           var btn = document.getElementById(id);
           var isOn = btn && (btn.getAttribute('data-on') === 'true' || btn.getAttribute('on') === 'true');
           var turnOn = !isOn;
-          if (btn && !isSmallNoteButton(btn)) {
-            btn.classList.remove('hideBtn');
-            btn.style.display = '';
+          if (btn) {
             setButtonVisualState(btn, turnOn);
+            if (isSubOrHiddenButton(btn)) {
+              btn.style.display = 'none';
+            } else {
+              btn.classList.remove('hideBtn');
+              btn.style.display = '';
+            }
           }
           window.__toggleByName(id, turnOn);
         };
@@ -538,14 +572,26 @@ img.resbtn:active { opacity: .6 !important; }
           }
 
           function wireButtons(){
-            document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub, img[redanswertype=""teacherNotes""], img[src*=""teacherNotes""]').forEach(function(b){
-              if (isAllButton(b) || !isSmallNoteButton(b)) {
+            document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub, img[redanswertype=""teacherNotes""], img[redanswertype=""studentAnswer""], img[src*=""teacherNotes""]').forEach(function(b){
+              if (isAllButton(b)) {
+                b.setAttribute('data-all-btn', 'true');
                 b.classList.remove('hideBtn');
                 b.style.display = '';
+                b.style.pointerEvents = 'auto';
+                b.style.cursor = 'pointer';
+                b.style.zIndex = '9999';
+              } else if (isSubOrHiddenButton(b)) {
+                b.removeAttribute('data-all-btn');
+                b.style.display = 'none';
+                b.style.pointerEvents = 'none';
+              } else {
+                b.removeAttribute('data-all-btn');
+                b.classList.remove('hideBtn');
+                b.style.display = '';
+                b.style.pointerEvents = 'auto';
+                b.style.cursor = 'pointer';
+                b.style.zIndex = '9999';
               }
-              b.style.pointerEvents = 'auto';
-              b.style.cursor = 'pointer';
-              b.style.zIndex = '9999';
               if (!b.__bvWired) {
                 b.__bvWired = true;
                 var rawOnclick = b.getAttribute('onclick') || '';
@@ -553,7 +599,14 @@ img.resbtn:active { opacity: .6 !important; }
                   b.removeAttribute('onclick');
                 }
                 b.addEventListener('click', function(ev){
-                  if (isAllButton(b) || !isSmallNoteButton(b)) {
+                  if (isSubOrHiddenButton(b)) {
+                    ev.preventDefault();
+                    ev.stopImmediatePropagation();
+                    return;
+                  }
+
+                  if (isAllButton(b)) {
+                    b.setAttribute('data-all-btn', 'true');
                     b.classList.remove('hideBtn');
                     b.style.display = '';
                   }
@@ -596,17 +649,6 @@ img.resbtn:active { opacity: .6 !important; }
 
                   if (rawOnclick) {
                     ensureRedAnswerPaneVisible();
-                    return;
-                  }
-
-                  if (b.classList.contains('sub')) {
-                    var subOn = !(b.getAttribute('data-on') === 'true');
-                    setButtonVisualState(b, subOn);
-                    if (subOn) ensureRedAnswerPaneVisible();
-                    var subTargets = resolveButtonTargets(b);
-                    for (var s = 0; s < subTargets.length; s++) {
-                      window.__toggleByName(subTargets[s], subOn);
-                    }
                     return;
                   }
 
