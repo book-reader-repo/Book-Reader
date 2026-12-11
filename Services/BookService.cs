@@ -91,13 +91,30 @@ img.resbtn:active { opacity: .6 !important; }
         window.__readerNotesVisible = false;
         window.__redAnswerOriginalDisplay = new WeakMap();
         window.__lastSplitPaneLog = '';
-        
+
         function rememberDisplay(el){
           if (!window.__redAnswerOriginalDisplay.has(el)) {
             window.__redAnswerOriginalDisplay.set(el, el.style.display || '');
           }
         }
-        
+
+        function ensureRedAnswerPaneVisible(){
+          var rp = document.querySelector('pane.redAnswer');
+          if (rp && rp.style.display === 'none') {
+            rp.style.display = '';
+          }
+        }
+
+        function isToggleControl(el){
+          if (!el || !el.tagName) return false;
+          var tag = el.tagName.toLowerCase();
+          if (tag === 'img' && (el.classList.contains('redbtn') || el.classList.contains('hsgbtn') || el.classList.contains('has2btn'))) {
+            return true;
+          }
+          if (tag === 'hsg') return true;
+          return false;
+        }
+
         window.__resolveHsgId = function(arg, ev){
           if (typeof arg === 'string') return arg;
           if (arg && arg.id) return arg.id;
@@ -109,27 +126,19 @@ img.resbtn:active { opacity: .6 !important; }
           }
           return null;
         };
-        
+
         window.__toggleByName = function(lid, turnOn){
           if (!lid) return 0;
-          if (turnOn) {
-            var rp = document.querySelector('pane.redAnswer');
-            if (rp && rp.style.display === 'none') rp.style.display = '';
-          }
-          var hits = document.querySelectorAll('[name=""' + lid + '""], [linkname=""' + lid + '""]');
+          if (turnOn) ensureRedAnswerPaneVisible();
+          var hits = Array.prototype.slice.call(document.querySelectorAll('[name=""' + lid + '""], [linkname=""' + lid + '""]'));
           if (hits.length === 0) {
             var byId = document.getElementById(lid);
-            if (byId) hits = [byId];
+            if (byId) hits.push(byId);
           }
+          var toggledCount = 0;
           for (var i = 0; i < hits.length; i++) {
             var el = hits[i];
-            var isToggleButton = el.tagName && el.tagName.toLowerCase() === 'img' && (el.classList.contains('redbtn') || el.classList.contains('hsgbtn') || el.classList.contains('has2btn'));
-            if (isToggleButton) {
-              rememberDisplay(el);
-              if (turnOn) { el.classList.remove('hideBtn'); if (el.style.display === 'none') el.style.display = ''; }
-              else { el.classList.add('hideBtn'); el.style.display = 'none'; }
-              continue;
-            }
+            if (isToggleControl(el)) continue;
             var target = null;
             var p = el.parentElement;
             while (p && p !== document.body) {
@@ -144,24 +153,28 @@ img.resbtn:active { opacity: .6 !important; }
             if (!target) target = el;
             rememberDisplay(target);
             target.style.display = turnOn ? '' : 'none';
+            toggledCount++;
           }
-          return hits.length;
+          return toggledCount;
         };
-        
+
         window.__setRedAnswers = function(show){
           window.__readerRedAnswersVisible = !!show;
           document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
             if (t === 'teachernotes') return;
-            rememberDisplay(b);
-            if (show) { b.classList.remove('hideBtn'); if (b.style.display === 'none') b.style.display = ''; }
-            else { b.classList.add('hideBtn'); b.style.display = 'none'; }
+            b.classList.remove('hideBtn');
+            b.style.display = '';
+            b.setAttribute('data-on', show ? 'true' : 'false');
           });
           var rp = document.querySelector('pane.redAnswer');
           if (rp) {
             rememberDisplay(rp);
-            if (show || window.__readerNotesVisible) { if (rp.style.display === 'none') rp.style.display = ''; }
-            else rp.style.display = 'none';
+            if (show || window.__readerNotesVisible) {
+              if (rp.style.display === 'none') rp.style.display = '';
+            } else {
+              rp.style.display = 'none';
+            }
           }
           document.querySelectorAll('svg.tbred, .tbred, has2').forEach(function(el){
             var tn = el.closest ? el.closest('hsg[redanswertype=""teacherNotes""]') : null;
@@ -192,13 +205,19 @@ img.resbtn:active { opacity: .6 !important; }
             if (lid) window.__toggleByName(lid, !!show);
           });
         };
-        
+
         window.__setNotes = function(show){
           window.__readerNotesVisible = !!show;
-          if (show) {
-            var rp = document.querySelector('pane.redAnswer');
-            if (rp && rp.style.display === 'none') rp.style.display = '';
-          }
+          if (show) ensureRedAnswerPaneVisible();
+          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
+            var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
+            var src = (b.getAttribute('src') || '').toLowerCase();
+            if (t === 'teachernotes' || src.indexOf('teachernotes') !== -1) {
+              b.classList.remove('hideBtn');
+              b.style.display = '';
+              b.setAttribute('data-on', show ? 'true' : 'false');
+            }
+          });
           document.querySelectorAll('hsg').forEach(function(g){
             var t = (g.getAttribute('redanswertype') || g.getAttribute('redAnswerType') || '').toLowerCase();
             if (t !== 'teachernotes') return;
@@ -211,12 +230,18 @@ img.resbtn:active { opacity: .6 !important; }
           });
           document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname]').forEach(function(b){
             var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t !== 'teachernotes') return;
+            var src = (b.getAttribute('src') || '').toLowerCase();
+            if (t !== 'teachernotes' && src.indexOf('teachernotes') === -1) return;
             var lid = b.getAttribute('linkname') || b.id;
             if (lid) window.__toggleByName(lid, !!show);
           });
+          document.querySelectorAll('.tbnote').forEach(function(n){
+            if (n.tagName && n.tagName.toLowerCase() === 'svg') return;
+            rememberDisplay(n);
+            n.style.display = show ? '' : 'none';
+          });
         };
-        
+
         window.CH_toggleHSG = function(arg, ev){
           var id = window.__resolveHsgId(arg, ev);
           if (!id) return;
@@ -225,39 +250,46 @@ img.resbtn:active { opacity: .6 !important; }
           var isOn = g.getAttribute('on') === 'true';
           var turnOn = !isOn;
           g.setAttribute('on', turnOn ? 'true' : 'false');
-          if (turnOn) {
-            var rp = document.querySelector('pane.redAnswer');
-            if (rp && rp.style.display === 'none') rp.style.display = '';
-          }
+          if (turnOn) ensureRedAnswerPaneVisible();
           g.querySelectorAll('hastext[linkname]').forEach(function(h){
             var lid = h.getAttribute('linkname');
             if (lid) window.__toggleByName(lid, turnOn);
           });
           var img = document.getElementById(id + '_img');
           if (img) {
+            img.classList.remove('hideBtn');
+            img.style.display = '';
             var src = img.getAttribute('src') || '';
             img.setAttribute('src', turnOn
               ? src.replace('redlayerAll.svg','redlayerNone.svg').replace('teacherNotes.svg','teacherNotes_o.svg')
               : src.replace('redlayerNone.svg','redlayerAll.svg').replace('teacherNotes_o.svg','teacherNotes.svg'));
           }
         };
-        
+
         window.XN_toggleHands = function(id){
           var btn = document.getElementById(id);
           var isOn = btn && btn.getAttribute('data-on') === 'true';
           var turnOn = !isOn;
-          if (btn) btn.setAttribute('data-on', turnOn ? 'true' : 'false');
+          if (btn) {
+            btn.classList.remove('hideBtn');
+            btn.style.display = '';
+            btn.setAttribute('data-on', turnOn ? 'true' : 'false');
+          }
           window.__toggleByName(id, turnOn);
         };
-        
+
         window.XN_toggleRedLayers = function(id){
           var btn = document.getElementById(id);
           var isOn = btn && btn.getAttribute('data-on') === 'true';
           var turnOn = !isOn;
-          if (btn) btn.setAttribute('data-on', turnOn ? 'true' : 'false');
+          if (btn) {
+            btn.classList.remove('hideBtn');
+            btn.style.display = '';
+            btn.setAttribute('data-on', turnOn ? 'true' : 'false');
+          }
           window.__toggleByName(id, turnOn);
         };
-        
+
         window.__openResource = function(el){
           try {
             var url  = el && el.getAttribute && el.getAttribute('data-url');
@@ -272,7 +304,7 @@ img.resbtn:active { opacity: .6 !important; }
               + '&audio='     + (audio     ? '1' : '0');
           } catch(e) {}
         };
-        
+
         window.getSplitPaneInfo = function(pane){
           if (!pane) return { id:'', bookUID:'', section:'', unit:'', step:'', page:'', split:'50%', tooltip:'' };
           var id = pane.id || '';
@@ -339,7 +371,7 @@ img.resbtn:active { opacity: .6 !important; }
           if (!section && unit) section = 's_' + unit;
           return { id: id, bookUID: bookUID, section: section, unit: unit, step: step, page: page, split: split, tooltip: tooltip };
         };
-        
+
         window.BY_SplitPaneATController = {
           removeSplitPaneFrame: function(id){
             var el = document.getElementById(id);
@@ -366,7 +398,7 @@ img.resbtn:active { opacity: .6 !important; }
             if (img && txt) img.setAttribute('title', txt);
           }
         };
-        
+
         window.BY_SplitPaneController = {
           showSplitPanePage: function(id){
             var sp = document.getElementById(id);
@@ -378,7 +410,7 @@ img.resbtn:active { opacity: .6 !important; }
             try { window.location.href = url; } catch(e){ window.__lastSplitPaneLog += ' err=' + e; }
           }
         };
-        
+
         window.BY_HtmlController = window.BY_HtmlController || {
           showExerciseView: function(id, poolType){
             var el = document.getElementById(id);
@@ -392,8 +424,24 @@ img.resbtn:active { opacity: .6 !important; }
             try { window.location.href = 'bookviewer://assessment-close'; } catch(e){}
           }
         };
-        
+
         (function(){
+          function isAllButton(el){
+            var id = (el.id || '').toLowerCase();
+            var name = (el.getAttribute('name') || '').toLowerCase();
+            var lid = (el.getAttribute('linkname') || '').toLowerCase();
+            var src = (el.getAttribute('src') || '').toLowerCase();
+            return id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('redlayerall') !== -1;
+          }
+
+          function isNotesButton(el){
+            var t = (el.getAttribute('redanswertype') || el.getAttribute('redAnswerType') || '').toLowerCase();
+            var src = (el.getAttribute('src') || '').toLowerCase();
+            var id = (el.id || '').toLowerCase();
+            var lid = (el.getAttribute('linkname') || '').toLowerCase();
+            return t === 'teachernotes' || src.indexOf('teachernotes') !== -1 || id.indexOf('note') !== -1 || lid.indexOf('note') !== -1;
+          }
+
           function wireButtons(){
             document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
               b.classList.remove('hideBtn');
@@ -404,8 +452,9 @@ img.resbtn:active { opacity: .6 !important; }
               if (!b.__bvWired) {
                 b.__bvWired = true;
                 b.addEventListener('click', function(ev){
-                  var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-                  var lid = b.getAttribute('linkname');
+                  b.classList.remove('hideBtn');
+                  b.style.display = '';
+
                   var hsg = b.closest ? b.closest('hsg') : null;
                   if (hsg && hsg.id && typeof window.CH_toggleHSG === 'function') {
                     window.CH_toggleHSG(hsg.id, ev);
@@ -418,10 +467,37 @@ img.resbtn:active { opacity: .6 !important; }
                       return;
                     }
                   }
-                  if (lid) {
-                    var currentlyShown = (t === 'teachernotes') ? window.__readerNotesVisible : window.__readerRedAnswersVisible;
-                    window.__toggleByName(lid, !currentlyShown);
+
+                  if (isNotesButton(b)) {
+                    var nextNotes = !(b.getAttribute('data-on') === 'true' || window.__readerNotesVisible);
+                    b.setAttribute('data-on', nextNotes ? 'true' : 'false');
+                    var nLid = b.getAttribute('linkname') || b.getAttribute('name') || b.id;
+                    var nCount = window.__toggleByName(nLid, nextNotes);
+                    if (nCount === 0 || isAllButton(b)) {
+                      window.__setNotes(nextNotes);
+                    } else if (nextNotes) {
+                      window.__readerNotesVisible = true;
+                      ensureRedAnswerPaneVisible();
+                    }
+                    return;
                   }
+
+                  if (isAllButton(b)) {
+                    var nextAll = !(b.getAttribute('data-on') === 'true' || window.__readerRedAnswersVisible);
+                    b.setAttribute('data-on', nextAll ? 'true' : 'false');
+                    window.__setRedAnswers(nextAll);
+                    return;
+                  }
+
+                  var lid = b.getAttribute('linkname') || b.getAttribute('name') || '';
+                  if (!lid && b.id) {
+                    lid = b.id.replace(/_btn$/i, '').replace(/_img$/i, '');
+                  }
+                  var currentOn = b.getAttribute('data-on') === 'true';
+                  var turnOn = !currentOn;
+                  b.setAttribute('data-on', turnOn ? 'true' : 'false');
+                  if (turnOn) ensureRedAnswerPaneVisible();
+                  window.__toggleByName(lid, turnOn);
                 }, false);
               }
             });
@@ -437,7 +513,7 @@ img.resbtn:active { opacity: .6 !important; }
           setTimeout(wireButtons, 200);
           setTimeout(wireButtons, 800);
         })();
-        
+
         window.CH_RemoveHSGroup = function(){};
         window.CH_changeButton = function(){};
         window.BY_showAllSubElementIcons = function(){};
@@ -475,7 +551,7 @@ img.resbtn:active { opacity: .6 !important; }
             catch { }
             return "";
         }
-                
+
         public string GetLogPath() => GetLogFilePath();
         public string[] GetRecentLogs() { lock (_logBuffer) return _logBuffer.ToArray(); }
         public string GetLogFilePathOrEmpty() => _logFilePath ?? "";
@@ -565,14 +641,14 @@ img.resbtn:active { opacity: .6 !important; }
             var name = Path.GetFileNameWithoutExtension(stepFile);
             return _stepFileToIndex.TryGetValue(name, out int idx) ? idx : -1;
         }
-        
+
         public int GetIndexForFolio(int folio)
         {
             if (!_folioToStepFiles.TryGetValue(folio, out var files) || files.Count == 0)
                 return -1;
             return GetIndexForStepFile(files[0]);
         }
-        
+
         public int GetIndexForFolio(string sectionId, int folio)
         {
             if (!string.IsNullOrEmpty(sectionId))
@@ -582,7 +658,7 @@ img.resbtn:active { opacity: .6 !important; }
             }
             return GetIndexForFolio(folio);
         }
-        
+
         public int GetIndexForSectionFolio(string sectionId, int folio)
         {
             if (string.IsNullOrEmpty(sectionId)) return -1;
@@ -767,26 +843,26 @@ img.resbtn:active { opacity: .6 !important; }
                 _assetCache.Clear();
                 _fontCache.Clear();
                 _lastFontCss = "";
-        
+
                 _tempFolder = Path.Combine(FileSystem.CacheDirectory, "BookViewer", $"temp_{Guid.NewGuid().ToString().Substring(0, 8)}");
                 Directory.CreateDirectory(_tempFolder);
                 EnsureAssetServerStarted();
-        
+
                 var bookXmlPath = Path.Combine(folderPath, "book.xml");
                 if (!File.Exists(bookXmlPath)) { OnStatusChanged?.Invoke(this, "book.xml not found"); return false; }
-        
+
                 var folderName = Path.GetFileName(folderPath);
                 var bookIdMatch = Regex.Match(folderName, @"book_(\d+)");
                 if (bookIdMatch.Success) _currentBookUid = bookIdMatch.Groups[1].Value;
-        
+
                 var content = await File.ReadAllTextAsync(bookXmlPath);
-        
+
                 if (string.IsNullOrEmpty(_currentBookUid))
                 {
                     var uidMatch = Regex.Match(content, @"id=""([^""]+)""");
                     if (uidMatch.Success) _currentBookUid = uidMatch.Groups[1].Value;
                 }
-        
+
                 bool bookXmlDecrypted = false;
                 if (_decryptionService.IsEncrypted(content))
                 {
@@ -795,14 +871,14 @@ img.resbtn:active { opacity: .6 !important; }
                     await File.WriteAllTextAsync(bookXmlPath, content);
                     bookXmlDecrypted = true;
                 }
-        
+
                 _bookTitle = "Unknown Book";
                 var titleMatch = Regex.Match(content, @"name=""([^""]+)""");
                 if (titleMatch.Success) _bookTitle = titleMatch.Groups[1].Value;
                 OnBookLoaded?.Invoke(this, _bookTitle);
-        
+
                 if (bookXmlDecrypted) await DecryptBookFilesAsync(folderPath);
-        
+
                 _pageFiles.Clear();
                 _stepFileToIndex.Clear();
                 _folioToStepFiles.Clear();
@@ -810,13 +886,13 @@ img.resbtn:active { opacity: .6 !important; }
                 _sectionFirstIndex.Clear();
                 _unitFirstSection.Clear();
                 _sectionStepFileToIndex.Clear();
-        
+
                 var stepsFiles = Directory.GetFiles(folderPath, "steps_*.html", SearchOption.AllDirectories)
                     .Concat(Directory.GetFiles(folderPath, "step_*.html", SearchOption.AllDirectories))
                     .Where(f => IsPureStepsFile(Path.GetFileName(f)))
                     .Distinct()
                     .ToList();
-        
+
                 _pageFiles = stepsFiles
                     .GroupBy(f => Path.GetDirectoryName(f) ?? "")
                     .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
@@ -825,7 +901,7 @@ img.resbtn:active { opacity: .6 !important; }
                         .ThenBy(x => x.Path)
                         .Select(x => x.Path))
                     .ToList();
-        
+
                 for (int i = 0; i < _pageFiles.Count; i++)
                 {
                     var name = Path.GetFileNameWithoutExtension(_pageFiles[i]);
@@ -834,7 +910,7 @@ img.resbtn:active { opacity: .6 !important; }
                     if (!_stepFileToIndex.ContainsKey(composite)) _stepFileToIndex[composite] = i;
                     if (!_stepFileToIndex.ContainsKey(name)) _stepFileToIndex[name] = i;
                 }
-        
+
                 try
                 {
                     var bookDoc = new XmlDocument();
@@ -843,7 +919,7 @@ img.resbtn:active { opacity: .6 !important; }
                     if (!trimmedXml.StartsWith("<book") && !trimmedXml.StartsWith("<?xml") && !trimmedXml.StartsWith("<root"))
                         xmlText = $"<root>{xmlText}</root>";
                     bookDoc.LoadXml(xmlText);
-        
+
                     var sectionNodes = bookDoc.SelectNodes("//sectiondetails/sectiondetail");
                     if (sectionNodes != null)
                     {
@@ -851,14 +927,14 @@ img.resbtn:active { opacity: .6 !important; }
                         {
                             var sectionId = sn.Attributes?["id"]?.Value ?? "";
                             if (string.IsNullOrEmpty(sectionId)) continue;
-        
+
                             var firstPageNode = sn.SelectSingleNode(".//sectionorders/page");
                             if (firstPageNode != null)
                             {
                                 var s = firstPageNode.Attributes?["seqindex"]?.Value ?? "";
                                 if (int.TryParse(s, out int seq)) _sectionFirstIndex[sectionId] = seq;
                             }
-        
+
                             var pageNodes = sn.SelectNodes(".//sectionorders/page");
                             if (pageNodes != null)
                                 foreach (XmlNode p in pageNodes)
@@ -877,7 +953,7 @@ img.resbtn:active { opacity: .6 !important; }
                                 }
                         }
                     }
-        
+
                     var unitDetailNodes = bookDoc.SelectNodes("//unitdetail");
                     if (unitDetailNodes != null)
                     {
@@ -885,7 +961,7 @@ img.resbtn:active { opacity: .6 !important; }
                         {
                             var unitId = un.Attributes?["id"]?.Value ?? "";
                             if (string.IsNullOrEmpty(unitId)) continue;
-        
+
                             var secNodes = un.SelectNodes(".//section");
                             if (secNodes != null && secNodes.Count > 0)
                             {
@@ -897,7 +973,7 @@ img.resbtn:active { opacity: .6 !important; }
                     }
                 }
                 catch (Exception ex) { Log($"Error parsing book.xml: {ex.Message}"); }
-        
+
                 var sectionFolders = Directory.GetDirectories(folderPath, "s_*");
                 foreach (var sectionDir in sectionFolders)
                 {
@@ -931,7 +1007,7 @@ img.resbtn:active { opacity: .6 !important; }
                     }
                     catch (Exception ex) { Log($"Error parsing {pagesXmlPath}: {ex.Message}"); }
                 }
-        
+
                 foreach (var kv in _sectionFolioMap)
                 {
                     var sectionId = kv.Key;
@@ -940,7 +1016,7 @@ img.resbtn:active { opacity: .6 !important; }
                         .Where(v => !string.IsNullOrEmpty(v))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .ToList();
-        
+
                     var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                     foreach (var stepName in filesInSection)
                     {
@@ -964,16 +1040,16 @@ img.resbtn:active { opacity: .6 !important; }
                     }
                     _sectionStepFileToIndex[sectionId] = map;
                 }
-        
+
                 OnPagesLoaded?.Invoke(this, _pageFiles);
-        
+
                 if (_pageFiles.Count > 0)
                 {
                     _currentPageIndex = 0;
                     await LoadPageAsync(0);
                 }
                 else { OnStatusChanged?.Invoke(this, "No pages found"); return false; }
-        
+
                 OnStatusChanged?.Invoke(this, $"Loaded: {_bookTitle} ({_pageFiles.Count} pages)");
                 return true;
             }
@@ -984,7 +1060,7 @@ img.resbtn:active { opacity: .6 !important; }
                 return false;
             }
         }
-        
+
         private async Task DecryptBookFilesAsync(string folderPath)
         {
             try
@@ -1643,7 +1719,7 @@ img.resbtn:active { opacity: .6 !important; }
             catch (Exception ex) { Log($"Font error: {ex.Message}"); }
             return "";
         }
-        
+
         public async Task<string> BuildPageHtmlForRenderAsync(string filePath, bool includeAnswers, bool includeTeacherNotes, bool includeStudentAnswers)
         {
             bool prevT = _showTeacherNotes, prevS = _showStudentAnswers;
