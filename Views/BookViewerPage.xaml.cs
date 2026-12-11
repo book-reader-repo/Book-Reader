@@ -12,8 +12,6 @@ namespace BookViewer.Views;
 public partial class BookViewerPage : ContentPage
 {
     private readonly BookService _bookService = new();
-    private bool _showTeacherNotes = false;
-    private bool _showStudentAnswers = false;
     private bool _isFocusMode = false;
     private string _currentContentHtml = "";
     private bool _bookLoaded = false;
@@ -63,8 +61,6 @@ public partial class BookViewerPage : ContentPage
         {
             Application.Current.RequestedThemeChanged += (s, e) => Dispatcher.Dispatch(() =>
             {
-                UpdateTeacherButton();
-                UpdateStudentButton();
                 UpdateSideBySideButton(_bookService.TwoPageSpread);
             });
         }
@@ -130,7 +126,6 @@ public partial class BookViewerPage : ContentPage
             Dispatcher.Dispatch(() => { if (ZoomLabel != null) ZoomLabel.Text = $"{zoom:F1}x"; });
 
         ContentWebView.Navigating += OnWebViewNavigating;
-        ContentWebView.Navigated += OnContentWebViewNavigated;
 
         Loaded += async (s, e) =>
         {
@@ -144,15 +139,10 @@ public partial class BookViewerPage : ContentPage
                 return;
             }
 
-            TeacherNotesButton.IsEnabled = true;
-            StudentAnswersButton.IsEnabled = true;
+            ExportPdfButton.IsEnabled = true;
             SideBySideButton.IsEnabled = true;
             GridButton.IsEnabled = true;
 
-            _showTeacherNotes = false;
-            _showStudentAnswers = false;
-            UpdateTeacherButton();
-            UpdateStudentButton();
             UpdateSideBySideButton(_bookService.TwoPageSpread);
 
             Log($"Loaded. targetSection='{_targetSectionId}' targetStep={_targetStep} startFolio={_startFolio} totalPages={_bookService.PageFiles.Count}");
@@ -227,19 +217,21 @@ public partial class BookViewerPage : ContentPage
         RestoreDockButton.IsVisible = _isFocusMode;
     }
 
+    private async void OnExportPdfClicked(object sender, EventArgs e)
+    {
+        await ExportPdfAsync();
+    }
+
     private async void OnStudioToolsClicked(object sender, EventArgs e)
     {
         var action = await DisplayActionSheet(
             "Studio Tools",
             "Cancel",
             null,
-            "Export Book as PDF",
             "Decrypt Book Files",
             "View Diagnostics Log");
 
-        if (action == "Export Book as PDF")
-            await ExportPdfAsync();
-        else if (action == "Decrypt Book Files")
+        if (action == "Decrypt Book Files")
             await DecryptBookAsync();
         else if (action == "View Diagnostics Log")
             await OpenLogAsync();
@@ -467,36 +459,6 @@ public partial class BookViewerPage : ContentPage
         }
     }
 
-    private async void OnContentWebViewNavigated(object sender, WebNavigatedEventArgs e)
-    {
-        if (string.IsNullOrEmpty(_currentContentHtml)) return;
-        if (!_currentContentHtml.Contains("__setNotes") &&
-            !_currentContentHtml.Contains("__setRedAnswers"))
-        {
-            Log("[override] skipped (bridge JS not present on page)");
-            return;
-        }
-        await ApplyAnswerOverridesAsync();
-    }
-
-    private async Task ApplyAnswerOverridesAsync()
-    {
-        try
-        {
-            var notesJs = $"window.__setNotes({(_showTeacherNotes ? "true" : "false")})";
-            await ContentWebView.EvaluateJavaScriptAsync(notesJs);
-
-            var answersJs = $"window.__setRedAnswers({(_showStudentAnswers ? "true" : "false")})";
-            await ContentWebView.EvaluateJavaScriptAsync(answersJs);
-
-            Log($"[override] applied notes={_showTeacherNotes} answers={_showStudentAnswers}");
-        }
-        catch (Exception ex)
-        {
-            Log($"[override] apply err: {ex.Message}");
-        }
-    }
-
     private async Task OpenAssessmentAsync(string elId, string poolType, string groupFromUrl = null)
     {
         try
@@ -573,20 +535,6 @@ public partial class BookViewerPage : ContentPage
         UpdateUI();
     }
 
-    private async void OnTeacherNotesClicked(object sender, EventArgs e)
-    {
-        _showTeacherNotes = !_showTeacherNotes;
-        UpdateTeacherButton();
-        await ApplyAnswerOverridesAsync();
-    }
-
-    private async void OnStudentAnswersClicked(object sender, EventArgs e)
-    {
-        _showStudentAnswers = !_showStudentAnswers;
-        UpdateStudentButton();
-        await ApplyAnswerOverridesAsync();
-    }
-
     private void ApplyChipState(Button btn, bool active, Color activeLight, Color activeDark)
     {
         if (btn == null) return;
@@ -604,20 +552,6 @@ public partial class BookViewerPage : ContentPage
         if (SideBySideButton == null) return;
         SideBySideButton.Text = enabled ? "▮▮ 2 Pages" : "▯ 1 Page";
         ApplyChipState(SideBySideButton, enabled, Color.FromArgb("#C85A32"), Color.FromArgb("#E87A54"));
-    }
-
-    private void UpdateTeacherButton()
-    {
-        if (TeacherNotesButton == null) return;
-        TeacherNotesButton.Text = _showTeacherNotes ? "✎ Hide Notes" : "✎ Notes";
-        ApplyChipState(TeacherNotesButton, _showTeacherNotes, Color.FromArgb("#2E7D5B"), Color.FromArgb("#4CAF82"));
-    }
-
-    private void UpdateStudentButton()
-    {
-        if (StudentAnswersButton == null) return;
-        StudentAnswersButton.Text = _showStudentAnswers ? "✓ Hide Answers" : "✓ Answers";
-        ApplyChipState(StudentAnswersButton, _showStudentAnswers, Color.FromArgb("#2E7D5B"), Color.FromArgb("#4CAF82"));
     }
 
     private async void OnBackClicked(object sender, EventArgs e) => await Navigation.PopAsync();
@@ -649,6 +583,7 @@ public partial class BookViewerPage : ContentPage
             Directory.CreateDirectory(exportDir);
             var outputPath = Path.Combine(exportDir, $"{safe}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf");
 
+            ExportPdfButton.IsEnabled = false;
             StudioToolsButton.IsEnabled = false;
             StatusLabel.Text = "Exporting PDF...";
 
@@ -663,6 +598,7 @@ public partial class BookViewerPage : ContentPage
             await pdfService.ExportBookAsPdfAsync(outputPath, includeAnswers, includeTeacherNotes, includeStudentAnswers);
             var resultPath = await tcs.Task;
 
+            ExportPdfButton.IsEnabled = true;
             StudioToolsButton.IsEnabled = true;
             StatusLabel.Text = "PDF export complete!";
 
@@ -671,6 +607,7 @@ public partial class BookViewerPage : ContentPage
         }
         catch (Exception ex)
         {
+            ExportPdfButton.IsEnabled = true;
             StudioToolsButton.IsEnabled = true;
             StatusLabel.Text = $"Export failed: {ex.Message}";
             await DisplayAlert("Error", $"Export failed: {ex.Message}", "OK");
