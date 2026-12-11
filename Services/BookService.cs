@@ -114,17 +114,59 @@ img.resbtn:active { opacity: .6 !important; }
           return false;
         }
 
-        function isSmallNoteButton(el){
-          if (!el || !el.tagName || el.tagName.toLowerCase() !== 'img') return false;
+        function isNotesElement(el){
+          if (!el) return false;
           var t = (el.getAttribute('redanswertype') || el.getAttribute('redAnswerType') || '').toLowerCase();
           var src = (el.getAttribute('src') || '').toLowerCase();
           var id = (el.id || '').toLowerCase();
           var name = (el.getAttribute('name') || '').toLowerCase();
           var lid = (el.getAttribute('linkname') || '').toLowerCase();
-          var isNote = (t === 'teachernotes' || src.indexOf('teachernotes') !== -1 || id.indexOf('note') !== -1 || name.indexOf('note') !== -1 || lid.indexOf('note') !== -1);
-          if (!isNote) return false;
-          var isAll = (id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('all') !== -1);
-          return !isAll;
+          return t === 'teachernotes' || src.indexOf('teachernotes') !== -1 || id.indexOf('note') !== -1 || name.indexOf('note') !== -1 || lid.indexOf('note') !== -1;
+        }
+
+        function isAllButton(el){
+          if (!el) return false;
+          var id = (el.id || '').toLowerCase();
+          var name = (el.getAttribute('name') || '').toLowerCase();
+          var lid = (el.getAttribute('linkname') || '').toLowerCase();
+          var src = (el.getAttribute('src') || '').toLowerCase();
+          if (id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('all') !== -1) return true;
+          // Top-level teacherNotes.svg button (not a .sub button and not inside an <hsg> group) acts as All Notes
+          if (isNotesElement(el) && !el.classList.contains('sub') && !(el.closest && el.closest('hsg'))) {
+            var hasTarget = !!(el.getAttribute('linkname') || el.getAttribute('name'));
+            if (!hasTarget || src.indexOf('teachernotes.svg') !== -1 || src.indexOf('teachernotes_o.svg') !== -1) return true;
+          }
+          return false;
+        }
+
+        function isSmallNoteButton(el){
+          if (!el || !el.tagName || el.tagName.toLowerCase() !== 'img') return false;
+          if (!isNotesElement(el)) return false;
+          if (isAllButton(el)) return false;
+          // Small note buttons are sub-buttons, inside an <hsg>, or explicitly marked hideBtn / _s
+          var src = (el.getAttribute('src') || '').toLowerCase();
+          return el.classList.contains('sub') ||
+                 el.classList.contains('hideBtn') ||
+                 !!(el.closest && el.closest('hsg')) ||
+                 src.indexOf('_s.') !== -1 ||
+                 el.style.display === 'none';
+        }
+
+        function setButtonVisualState(b, isOn){
+          if (!b) return;
+          b.setAttribute('data-on', isOn ? 'true' : 'false');
+          b.setAttribute('on', isOn ? 'true' : 'false');
+          var src = b.getAttribute('src') || '';
+          if (src) {
+            if (isOn) {
+              src = src.replace('redlayerAll.svg', 'redlayerNone.svg')
+                       .replace('teacherNotes.svg', 'teacherNotes_o.svg');
+            } else {
+              src = src.replace('redlayerNone.svg', 'redlayerAll.svg')
+                       .replace('teacherNotes_o.svg', 'teacherNotes.svg');
+            }
+            b.setAttribute('src', src);
+          }
         }
 
         function resolveAnswerContainer(el){
@@ -179,6 +221,8 @@ img.resbtn:active { opacity: .6 !important; }
                   var clid = child.getAttribute('linkname') || child.getAttribute('name');
                   if (clid && clid !== lid) toggledCount += window.__toggleByName(clid, turnOn);
                 });
+              } else {
+                setButtonVisualState(el, turnOn);
               }
               continue;
             }
@@ -197,12 +241,13 @@ img.resbtn:active { opacity: .6 !important; }
 
         window.__setRedAnswers = function(show){
           window.__readerRedAnswersVisible = !!show;
-          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
-            var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t === 'teachernotes' || isSmallNoteButton(b)) return;
-            b.classList.remove('hideBtn');
-            b.style.display = '';
-            b.setAttribute('data-on', show ? 'true' : 'false');
+          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub').forEach(function(b){
+            if (isNotesElement(b) || isSmallNoteButton(b)) return;
+            if (!b.classList.contains('sub')) {
+              b.classList.remove('hideBtn');
+              b.style.display = '';
+            }
+            setButtonVisualState(b, !!show);
           });
           var rp = document.querySelector('pane.redAnswer');
           if (rp) {
@@ -214,8 +259,7 @@ img.resbtn:active { opacity: .6 !important; }
             }
           }
           document.querySelectorAll('svg.tbred, .tbred, has2').forEach(function(el){
-            var t = (el.getAttribute('redanswertype') || el.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t === 'teachernotes') return;
+            if (isNotesElement(el)) return;
             var tn = el.closest ? el.closest('hsg[redanswertype=""teacherNotes""], .tbnote') : null;
             if (tn) return;
             var target = resolveAnswerContainer(el);
@@ -227,17 +271,17 @@ img.resbtn:active { opacity: .6 !important; }
             }
           });
           document.querySelectorAll('hsg').forEach(function(h){
-            var t = (h.getAttribute('redanswertype') || h.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t === 'teachernotes') return;
+            if (isNotesElement(h)) return;
             h.setAttribute('on', show ? 'true' : 'false');
+            var hImg = document.getElementById(h.id + '_img');
+            if (hImg) setButtonVisualState(hImg, !!show);
             h.querySelectorAll('hastext[linkname], has2[name]').forEach(function(ht){
               var lid = ht.getAttribute('linkname') || ht.getAttribute('name');
               if (lid) window.__toggleByName(lid, !!show);
             });
           });
           document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname], img.sub[linkname], img.sub[name]').forEach(function(b){
-            var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t === 'teachernotes' || isSmallNoteButton(b)) return;
+            if (isNotesElement(b) || isSmallNoteButton(b)) return;
             var lid = b.getAttribute('linkname') || b.getAttribute('name');
             if (lid) window.__toggleByName(lid, !!show);
           });
@@ -250,20 +294,19 @@ img.resbtn:active { opacity: .6 !important; }
           if (rp && !show && !window.__readerRedAnswersVisible) {
             rp.style.display = 'none';
           }
-          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn').forEach(function(b){
-            var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            var src = (b.getAttribute('src') || '').toLowerCase();
-            if (t === 'teachernotes' || src.indexOf('teachernotes') !== -1) {
-              if (!isSmallNoteButton(b)) {
-                b.classList.remove('hideBtn');
-                b.style.display = '';
-              }
-              b.setAttribute('data-on', show ? 'true' : 'false');
+          document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub').forEach(function(b){
+            if (!isNotesElement(b)) return;
+            if (isAllButton(b)) {
+              b.classList.remove('hideBtn');
+              b.style.display = '';
+              setButtonVisualState(b, !!show);
+            } else {
+              // Keep small note buttons hidden as intended, only sync their on-state
+              setButtonVisualState(b, !!show);
             }
           });
           document.querySelectorAll('hsg').forEach(function(g){
-            var t = (g.getAttribute('redanswertype') || g.getAttribute('redAnswerType') || '').toLowerCase();
-            if (t !== 'teachernotes') return;
+            if (!isNotesElement(g)) return;
             var turnOn = !!show;
             g.setAttribute('on', turnOn ? 'true' : 'false');
             g.querySelectorAll('hastext[linkname], has2[name]').forEach(function(h){
@@ -272,9 +315,7 @@ img.resbtn:active { opacity: .6 !important; }
             });
           });
           document.querySelectorAll('img.redbtn[linkname], img.hsgbtn[linkname], img.has2btn[linkname], img.sub[linkname], img.sub[name]').forEach(function(b){
-            var t = (b.getAttribute('redanswertype') || b.getAttribute('redAnswerType') || '').toLowerCase();
-            var src = (b.getAttribute('src') || '').toLowerCase();
-            if (t !== 'teachernotes' && src.indexOf('teachernotes') === -1) return;
+            if (!isNotesElement(b)) return;
             var lid = b.getAttribute('linkname') || b.getAttribute('name') || b.id;
             if (lid) window.__toggleByName(lid, !!show);
           });
@@ -307,38 +348,36 @@ img.resbtn:active { opacity: .6 !important; }
             if (isSmallNoteButton(sb)) return;
             sb.style.display = turnOn ? '' : 'none';
             if (turnOn) sb.classList.remove('hideBtn');
+            setButtonVisualState(sb, turnOn);
           });
           var img = document.getElementById(id + '_img');
           if (img && !isSmallNoteButton(img)) {
             img.classList.remove('hideBtn');
             img.style.display = '';
-            var src = img.getAttribute('src') || '';
-            img.setAttribute('src', turnOn
-              ? src.replace('redlayerAll.svg','redlayerNone.svg').replace('teacherNotes.svg','teacherNotes_o.svg')
-              : src.replace('redlayerNone.svg','redlayerAll.svg').replace('teacherNotes_o.svg','teacherNotes.svg'));
+            setButtonVisualState(img, turnOn);
           }
         };
 
         window.XN_toggleHands = function(id){
           var btn = document.getElementById(id);
-          var isOn = btn && btn.getAttribute('data-on') === 'true';
+          var isOn = btn && (btn.getAttribute('data-on') === 'true' || btn.getAttribute('on') === 'true');
           var turnOn = !isOn;
           if (btn && !isSmallNoteButton(btn)) {
             btn.classList.remove('hideBtn');
             btn.style.display = '';
-            btn.setAttribute('data-on', turnOn ? 'true' : 'false');
+            setButtonVisualState(btn, turnOn);
           }
           window.__toggleByName(id, turnOn);
         };
 
         window.XN_toggleRedLayers = function(id){
           var btn = document.getElementById(id);
-          var isOn = btn && btn.getAttribute('data-on') === 'true';
+          var isOn = btn && (btn.getAttribute('data-on') === 'true' || btn.getAttribute('on') === 'true');
           var turnOn = !isOn;
           if (btn && !isSmallNoteButton(btn)) {
             btn.classList.remove('hideBtn');
             btn.style.display = '';
-            btn.setAttribute('data-on', turnOn ? 'true' : 'false');
+            setButtonVisualState(btn, turnOn);
           }
           window.__toggleByName(id, turnOn);
         };
@@ -458,7 +497,7 @@ img.resbtn:active { opacity: .6 !important; }
             if (!sp) { window.__lastSplitPaneLog = 'no element for id=' + id; return; }
             var info = window.getSplitPaneInfo(sp);
             window.__lastSplitPaneLog = 'info=' + JSON.stringify(info);
-            var url = 'bookviewer://splitpane-open' + '?bookUID=' + encodeURIComponent(info.bookUID) + '§ion=' + encodeURIComponent(info.section) + '&unit=' + encodeURIComponent(info.unit) + '&step=' + encodeURIComponent(info.step);
+            var url = 'bookviewer://splitpane-open' + '?bookUID=' + encodeURIComponent(info.bookUID) + '&section=' + encodeURIComponent(info.section) + '&unit=' + encodeURIComponent(info.unit) + '&step=' + encodeURIComponent(info.step);
             window.__lastSplitPaneLog += ' url=' + url;
             try { window.location.href = url; } catch(e){ window.__lastSplitPaneLog += ' err=' + e; }
           }
@@ -479,23 +518,6 @@ img.resbtn:active { opacity: .6 !important; }
         };
 
         (function(){
-          function isAllButton(el){
-            var id = (el.id || '').toLowerCase();
-            var name = (el.getAttribute('name') || '').toLowerCase();
-            var lid = (el.getAttribute('linkname') || '').toLowerCase();
-            var src = (el.getAttribute('src') || '').toLowerCase();
-            return id.indexOf('all') !== -1 || name.indexOf('all') !== -1 || lid.indexOf('all') !== -1 || src.indexOf('redlayerall') !== -1 || src.indexOf('teachernotesall') !== -1 || src.indexOf('notesall') !== -1;
-          }
-
-          function isNotesButton(el){
-            var t = (el.getAttribute('redanswertype') || el.getAttribute('redAnswerType') || '').toLowerCase();
-            var src = (el.getAttribute('src') || '').toLowerCase();
-            var id = (el.id || '').toLowerCase();
-            var name = (el.getAttribute('name') || '').toLowerCase();
-            var lid = (el.getAttribute('linkname') || '').toLowerCase();
-            return t === 'teachernotes' || src.indexOf('teachernotes') !== -1 || id.indexOf('note') !== -1 || name.indexOf('note') !== -1 || lid.indexOf('note') !== -1;
-          }
-
           function resolveButtonTargets(b){
             var targets = [];
             var onclick = b.getAttribute('onclick') || '';
@@ -515,8 +537,8 @@ img.resbtn:active { opacity: .6 !important; }
           }
 
           function wireButtons(){
-            document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub').forEach(function(b){
-              if (!isSmallNoteButton(b)) {
+            document.querySelectorAll('img.redbtn, img.has2btn, img.hsgbtn, img.sub, img[redanswertype=""teacherNotes""], img[src*=""teacherNotes""]').forEach(function(b){
+              if (isAllButton(b) || !isSmallNoteButton(b)) {
                 b.classList.remove('hideBtn');
                 b.style.display = '';
               }
@@ -527,20 +549,20 @@ img.resbtn:active { opacity: .6 !important; }
                 b.__bvWired = true;
                 var hasNativeOnclick = !!(b.getAttribute('onclick'));
                 b.addEventListener('click', function(ev){
-                  if (!isSmallNoteButton(b)) {
+                  if (isAllButton(b) || !isSmallNoteButton(b)) {
                     b.classList.remove('hideBtn');
                     b.style.display = '';
                   }
 
-                  if (isNotesButton(b)) {
+                  if (isNotesElement(b)) {
                     if (isAllButton(b)) {
                       var nextAllNotes = !(b.getAttribute('data-on') === 'true' || window.__readerNotesVisible);
-                      b.setAttribute('data-on', nextAllNotes ? 'true' : 'false');
+                      setButtonVisualState(b, nextAllNotes);
                       window.__setNotes(nextAllNotes);
                       return;
                     }
                     var nextNotes = !(b.getAttribute('data-on') === 'true');
-                    b.setAttribute('data-on', nextNotes ? 'true' : 'false');
+                    setButtonVisualState(b, nextNotes);
                     var nTargets = resolveButtonTargets(b);
                     var nCount = 0;
                     for (var i = 0; i < nTargets.length; i++) {
@@ -556,21 +578,19 @@ img.resbtn:active { opacity: .6 !important; }
 
                   if (isAllButton(b)) {
                     var nextAll = !(b.getAttribute('data-on') === 'true' || window.__readerRedAnswersVisible);
-                    b.setAttribute('data-on', nextAll ? 'true' : 'false');
+                    setButtonVisualState(b, nextAll);
                     window.__setRedAnswers(nextAll);
                     return;
                   }
 
-                  // If native onclick already calls CH_toggleHSG or XN_toggle*, let it run and don't double-toggle
                   if (hasNativeOnclick) {
                     ensureRedAnswerPaneVisible();
                     return;
                   }
 
-                  // If this is a sub-class button, toggle its own answer target directly (do NOT toggle parent hsg)
                   if (b.classList.contains('sub')) {
                     var subOn = !(b.getAttribute('data-on') === 'true');
-                    b.setAttribute('data-on', subOn ? 'true' : 'false');
+                    setButtonVisualState(b, subOn);
                     if (subOn) ensureRedAnswerPaneVisible();
                     var subTargets = resolveButtonTargets(b);
                     for (var s = 0; s < subTargets.length; s++) {
@@ -594,7 +614,7 @@ img.resbtn:active { opacity: .6 !important; }
 
                   var currentOn = b.getAttribute('data-on') === 'true';
                   var turnOn = !currentOn;
-                  b.setAttribute('data-on', turnOn ? 'true' : 'false');
+                  setButtonVisualState(b, turnOn);
                   if (turnOn) ensureRedAnswerPaneVisible();
 
                   var targets = resolveButtonTargets(b);
