@@ -1881,9 +1881,9 @@ img.resbtn:active { opacity: .6 !important; }
                         {
                             if (File.Exists(c))
                             {
-                                var stagedUri = StageAssetToLocalHttpUri(c);
-                                if (!string.IsNullOrEmpty(stagedUri))
-                                    return "url('" + stagedUri + "')";
+                                var mime = GetMimeType(Path.GetExtension(c));
+                                var b64 = Convert.ToBase64String(File.ReadAllBytes(c));
+                                return $"url('data:{mime};base64,{b64}')";
                             }
                         }
                         return m.Value;
@@ -1894,6 +1894,24 @@ img.resbtn:active { opacity: .6 !important; }
             }
             catch (Exception ex) { Log($"Font error: {ex.Message}"); }
             return "";
+        }
+
+        public string RewriteStagedHttpUrlsToFileUris(string html)
+        {
+            if (string.IsNullOrEmpty(html) || _assetServerPort <= 0 || string.IsNullOrEmpty(_tempFolder))
+                return html;
+        
+            string prefix = $"http://127.0.0.1:{_assetServerPort}/";
+            return Regex.Replace(
+                html,
+                Regex.Escape(prefix) + @"([^""'\s\)]+)",
+                m =>
+                {
+                    var safeName = Path.GetFileName(Uri.UnescapeDataString(m.Groups[1].Value));
+                    var stagedPath = Path.Combine(_tempFolder, safeName);
+                    return File.Exists(stagedPath) ? new Uri(stagedPath).AbsoluteUri : m.Value;
+                },
+                RegexOptions.IgnoreCase);
         }
 
         public async Task<string> BuildPageHtmlForRenderAsync(string filePath, bool includeAnswers, bool includeTeacherNotes, bool includeStudentAnswers)
