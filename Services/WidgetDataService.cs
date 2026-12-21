@@ -262,6 +262,18 @@ namespace BookViewer.Services
             }
         }
 
+        public static void RefreshFromApp()
+        {
+            lock (_lock)
+            {
+                var (targets, isSharedGroup, provCount, altCount) = ResolveWriteDestinations();
+                var state = LoadNewestStateUnsafe(targets);
+                SaveStateToAllUnsafe(targets, isSharedGroup, provCount, altCount, state, state.LastCoverPath);
+            }
+
+            NotifyPlatformWidgets();
+        }
+
         public static void UpdateProgressAndTime(
             string folderPath,
             string title,
