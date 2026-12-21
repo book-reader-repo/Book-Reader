@@ -20,7 +20,7 @@ namespace BookViewer.Views
         {
             private bool _isSelected;
             private bool _isSelectionMode;
-            private ImageSource _coverImageSource;
+            private ImageSource? _coverImageSource;
 
             public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -29,9 +29,9 @@ namespace BookViewer.Views
             public string Title { get; set; } = "";
             public string DisplayName { get; set; } = "";
             public string BookIdLabel { get; set; } = "";
-            public BookData Data { get; set; }
+            public BookData Data { get; set; } = null!;
 
-            public ImageSource CoverImageSource
+            public ImageSource? CoverImageSource
             {
                 get => _coverImageSource;
                 set
@@ -110,26 +110,29 @@ namespace BookViewer.Views
 
         private bool _isSelectMode;
         private bool _isBusy;
+        private bool _isOpeningFromWidget;
 
-        private LibraryBook _longPressedBook;
+        private LibraryBook? _longPressedBook;
         private DateTime _longPressTime;
 
         public LibraryPage()
         {
             InitializeComponent();
             NavigationPage.SetHasNavigationBar(this, false);
+            WidgetDataService.OnWidgetLaunchRequested += OnWidgetLaunchRequested;
             LoadBooks();
-            WidgetDataService.OnWidgetLaunchRequested += async (s, folder) =>
-            {
-                await Dispatcher.DispatchAsync(() => OpenPendingWidgetBookAsync(folder));
-            };
+        }
+
+        private void OnWidgetLaunchRequested(object? sender, string folder)
+        {
+            Dispatcher.Dispatch(async () => await OpenPendingWidgetBookAsync(folder));
         }
 
         protected override void OnAppearing()
         {
             base.OnAppearing();
             LoadBooks();
-        
+
             if (!string.IsNullOrEmpty(WidgetDataService.PendingLaunchBookFolder))
             {
                 var folder = WidgetDataService.PendingLaunchBookFolder;
@@ -137,14 +140,34 @@ namespace BookViewer.Views
                 _ = OpenPendingWidgetBookAsync(folder);
             }
         }
-        
+
         private async Task OpenPendingWidgetBookAsync(string folderPath)
         {
-            var book = _allBooks.FirstOrDefault(b =>
-                string.Equals(b.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase));
-            if (book != null)
+            if (_isOpeningFromWidget || string.IsNullOrWhiteSpace(folderPath))
+                return;
+
+            _isOpeningFromWidget = true;
+            try
+            {
+                LoadBooks();
+                var book = _allBooks.FirstOrDefault(b =>
+                    string.Equals(b.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase));
+                if (book == null)
+                    return;
+
+                WidgetDataService.PendingLaunchBookFolder = null;
+
+                if (Navigation.NavigationStack.Count > 1)
+                    await Navigation.PopToRootAsync(false);
+
                 await ResumeReadingAsync(book);
+            }
+            finally
+            {
+                _isOpeningFromWidget = false;
+            }
         }
+
         private static string GetBookPrefPrefix(string bookFolder)
         {
             var key = Path.GetFileName(bookFolder?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
@@ -351,7 +374,7 @@ namespace BookViewer.Views
             if (DeleteSelectedButton != null)
                 DeleteSelectedButton.IsEnabled = hasSelection;
         }
-        
+
         private async void OnMoreActionsClicked(object sender, EventArgs e)
         {
             if (_isBusy) return;
@@ -378,25 +401,25 @@ namespace BookViewer.Views
             else if (action == "Refresh Shelf")
                 OnRefreshClicked(sender, e);
         }
-        
+
         private async void OnIndexBooksClicked(object sender, EventArgs e)
         {
             if (_isBusy) return;
-        
+
             var startInput = await DisplayPromptAsync(
                 "Index Books", "Start book number:", "Next", "Cancel", "", -1, Keyboard.Numeric);
             if (!int.TryParse(startInput?.Trim(), out int startNum) || startNum <= 0)
                 return;
-        
+
             var endInput = await DisplayPromptAsync(
                 "Index Books", $"End book number (start: {startNum}):", "Index", "Cancel", "", -1, Keyboard.Numeric);
             if (!int.TryParse(endInput?.Trim(), out int endNum) || endNum < startNum)
                 return;
-        
+
             _isBusy = true;
             var indexer = new BookIndexService();
             indexer.OnStatus += (s, msg) => Dispatcher.Dispatch(() => StatusLabel.Text = msg);
-        
+
             try
             {
                 var added = await indexer.IndexRangeAsync(startNum, endNum, skipExisting: true);
@@ -431,7 +454,7 @@ namespace BookViewer.Views
             }
         }
 
-        private string FindCoverImage(string dir, string bookId)
+        private string? FindCoverImage(string dir, string bookId)
         {
             var candidates = new[]
             {
@@ -459,7 +482,7 @@ namespace BookViewer.Views
             }
         }
 
-        private async Task ResumeReadingAsync(LibraryBook book)
+        private async Task ResumeReadingAsync(LibraryBook? book)
         {
             if (book == null) return;
             try
@@ -894,8 +917,8 @@ namespace BookViewer.Views
                         StatusLabel.Text = $"[{current}/{total}] book_{bookNumber}: {p}%");
                 };
 
-                EventHandler<string> completeHandler = null;
-                EventHandler<string> errorHandler = null;
+                EventHandler<string>? completeHandler = null;
+                EventHandler<string>? errorHandler = null;
 
                 completeHandler = (s, path) =>
                 {
