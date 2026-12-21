@@ -6,6 +6,7 @@ using Android.Widget;
 using BookViewer.Services;
 using System.IO;
 using System.Text.Json;
+using AndroidColor = Android.Graphics.Color;
 
 namespace BookViewer.Platforms.Android.Widgets
 {
@@ -19,10 +20,24 @@ namespace BookViewer.Platforms.Android.Widgets
             if (context == null || appWidgetManager == null || appWidgetIds == null) return;
 
             var state = ReadState(context);
+            bool isDark = WidgetThemeHelper.IsDarkMode(context);
+            int layoutId = WidgetThemeHelper.ResolveLayout(
+                context, "widget_continue_reading", Resource.Layout.widget_continue_reading, isDark);
+            bool usingDedicatedDarkLayout = isDark && layoutId != Resource.Layout.widget_continue_reading;
+
+            var primaryDark = AndroidColor.ParseColor("#F2EFE9");
+            var secondaryDark = AndroidColor.ParseColor("#A3A098"); // tweak to match your TextSecondaryDark
 
             foreach (var widgetId in appWidgetIds)
             {
-                var views = new RemoteViews(context.PackageName, Resource.Layout.widget_continue_reading);
+                var views = new RemoteViews(context.PackageName, layoutId);
+
+                if (isDark && !usingDedicatedDarkLayout)
+                {
+                    WidgetThemeHelper.ApplyDarkDrawableIfExists(context, views, Resource.Id.widget_cr_root, "widget_bg");
+                    views.SetTextColor(Resource.Id.widget_cr_title, primaryDark);
+                    views.SetTextColor(Resource.Id.widget_cr_subtitle, secondaryDark);
+                }
 
                 if (string.IsNullOrEmpty(state.LastBookFolder))
                 {
