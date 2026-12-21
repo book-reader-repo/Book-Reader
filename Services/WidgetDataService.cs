@@ -439,9 +439,19 @@ namespace BookViewer.Services
 
         public static void NotifyPlatformWidgets()
         {
-#if ANDROID
+        #if ANDROID
             Platforms.Android.Widgets.WidgetUpdater.UpdateAll();
-#endif
+        #elif IOS
+            try
+            {
+                WidgetCenterProxy.Shared.ReloadAllTimeLines();
+                LastWriteStatus = $"{LastWriteStatus} | proxy reloaded {DateTime.Now:HH:mm:ss}";
+            }
+            catch (Exception ex)
+            {
+                LastWriteStatus = $"{LastWriteStatus} | proxy err: {ex.Message}";
+            }
+        #endif
         }
     }
 }
