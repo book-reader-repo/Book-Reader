@@ -15,15 +15,23 @@ public class AppDelegate : MauiUIApplicationDelegate
     {
         if (url?.AbsoluteString is string raw &&
             Uri.TryCreate(raw, UriKind.Absolute, out var uri) &&
-            string.Equals(uri.Scheme, "bookviewer", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(uri.Host, "resume", StringComparison.OrdinalIgnoreCase))
+            string.Equals(uri.Scheme, "bookviewer", StringComparison.OrdinalIgnoreCase))
         {
-            var query = HttpUtility.ParseQueryString(uri.Query);
-            var folder = query["folder"];
-            if (!string.IsNullOrEmpty(folder))
+            if (string.Equals(uri.Host, "refresh", StringComparison.OrdinalIgnoreCase))
             {
-                WidgetDataService.RequestOpenBookFromWidget(folder);
+                WidgetDataService.RefreshFromApp();
                 return true;
+            }
+
+            if (string.Equals(uri.Host, "resume", StringComparison.OrdinalIgnoreCase))
+            {
+                var query = HttpUtility.ParseQueryString(uri.Query);
+                var folder = query["folder"];
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    WidgetDataService.RequestOpenBookFromWidget(folder);
+                    return true;
+                }
             }
         }
 
