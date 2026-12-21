@@ -5,24 +5,27 @@ struct ContinueReadingEntry: TimelineEntry {
     let date: Date
     let state: BookWidgetState
     let coverImage: UIImage?
+    let diagnostic: String?
 }
 
 struct ContinueReadingProvider: TimelineProvider {
     func placeholder(in context: Context) -> ContinueReadingEntry {
-        ContinueReadingEntry(date: Date(), state: .previewSample, coverImage: nil)
+        ContinueReadingEntry(date: Date(), state: .previewSample, coverImage: nil, diagnostic: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ContinueReadingEntry) -> Void) {
-        let state = context.isPreview ? .previewSample : BookWidgetState.load()
-        let cover = context.isPreview ? nil : BookWidgetState.loadCoverImage(fileName: state.lastCoverFileName)
-        completion(ContinueReadingEntry(date: Date(), state: state, coverImage: cover))
+        let result: (state: BookWidgetState, diagnostic: String?) = context.isPreview
+            ? (BookWidgetState.previewSample, nil)
+            : BookWidgetState.loadWithStatus()
+        let cover = context.isPreview ? nil : BookWidgetState.loadCoverImage(fileName: result.state.lastCoverFileName)
+        completion(ContinueReadingEntry(date: Date(), state: result.state, coverImage: cover, diagnostic: result.diagnostic))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ContinueReadingEntry>) -> Void) {
-        let state = BookWidgetState.load()
-        let cover = BookWidgetState.loadCoverImage(fileName: state.lastCoverFileName)
-        let entry = ContinueReadingEntry(date: Date(), state: state, coverImage: cover)
-        completion(Timeline(entries: [entry], policy: .atEnd))
+        let result = BookWidgetState.loadWithStatus()
+        let cover = BookWidgetState.loadCoverImage(fileName: result.state.lastCoverFileName)
+        let entry = ContinueReadingEntry(date: Date(), state: result.state, coverImage: cover, diagnostic: result.diagnostic)
+        completion(Timeline(entries: [entry], policy: .after(WidgetConfig.nextRefreshDate(minutes: 15))))
     }
 }
 
@@ -66,7 +69,7 @@ struct ContinueReadingWidgetView: View {
     private var hasBook: Bool { !entry.state.lastBookFolder.isEmpty }
 
     private var subtitleText: String {
-        guard hasBook else { return "Open your bookshelf" }
+        guard hasBook else { return entry.diagnostic ?? "Open your bookshelf" }
         if entry.state.lastPageIndex >= 0 && entry.state.lastTotalPages > 0 {
             return "Page \(entry.state.lastPageIndex + 1) of \(entry.state.lastTotalPages)"
         }
@@ -108,7 +111,7 @@ struct ContinueReadingWidgetView: View {
                 Text(subtitleText)
                     .font(.system(size: 11, weight: .regular))
                     .foregroundColor(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(hasBook ? 1 : 3)
             }
 
             if hasBook && entry.state.lastTotalPages > 0 {
@@ -142,7 +145,7 @@ struct ContinueReadingWidgetView: View {
                 Text(subtitleText)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(hasBook ? 1 : 3)
 
                 Spacer(minLength: 0)
 
