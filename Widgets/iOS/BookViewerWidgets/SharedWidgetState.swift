@@ -3,8 +3,63 @@ import UIKit
 import WidgetKit
 
 enum WidgetConfig {
-    static let appGroupId = "group.com.bookviewer.ios"
+    static let defaultAppGroupId = "group.com.bookviewer.ios"
+    static let appGroupId: String = resolveAppGroupId()
     static let stateFileName = "widget_state.json"
+
+    private static func readGroupsFromProvisioningProfile() -> [String] {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let startRange = data.range(of: Data("<?xml".utf8)),
+              let endRange = data.range(of: Data("</plist>".utf8), in: startRange.lowerBound..<data.endIndex) else {
+            return []
+        }
+
+        let plistData = data.subdata(in: startRange.lowerBound..<endRange.upperBound)
+        guard let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String] else {
+            return []
+        }
+
+        return groups
+    }
+
+    private static func resolveAppGroupId() -> String {
+        var candidates = readGroupsFromProvisioningProfile()
+        if let altGroups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+            for group in altGroups where !candidates.contains(group) {
+                candidates.append(group)
+            }
+        }
+
+        // 1. Exact default match
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: defaultAppGroupId) != nil {
+            return defaultAppGroupId
+        }
+
+        // 2. Team-suffixed default prefix (e.g., group.com.bookviewer.ios.TEAMID)
+        let prefix = defaultAppGroupId + "."
+        for group in candidates where group.hasPrefix(prefix) {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+                return group
+            }
+        }
+
+        // 3. Any remaining granted App Group returned by the provisioning profile or ALTAppGroups
+        for group in candidates where !group.isEmpty {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+                return group
+            }
+        }
+
+        return defaultAppGroupId
+    }
+
+    static func nextRefreshDate(minutes: Int = 15) -> Date {
+        Calendar.current.date(byAdding: .minute, value: minutes, to: Date())
+            ?? Date().addingTimeInterval(TimeInterval(minutes * 60))
+    }
 
     static func adaptiveColor(_ uiColor: UIColor) -> Color {
         if #available(iOSApplicationExtension 15.0, iOS 15.0, *) {
@@ -143,19 +198,35 @@ struct BookWidgetState: Codable, Sendable {
             .map { $0 }
     }
 
-    static func load() -> BookWidgetState {
+    static func loadWithStatus() -> (state: BookWidgetState, diagnostic: String?) {
         guard let container = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: WidgetConfig.appGroupId
         ) else {
-            return BookWidgetState()
+            return (BookWidgetState(), "No group: \(WidgetConfig.appGroupId)")
         }
 
         let fileURL = container.appendingPathComponent(WidgetConfig.stateFileName)
-        guard let data = try? Data(contentsOf: fileURL),
-              let state = try? JSONDecoder().decode(BookWidgetState.self, from: data) else {
-            return BookWidgetState()
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return (BookWidgetState(), "No file in \(WidgetConfig.appGroupId)")
         }
-        return state
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: fileURL)
+        } catch {
+            return (BookWidgetState(), "Read err: \(error.localizedDescription)")
+        }
+
+        do {
+            let state = try JSONDecoder().decode(BookWidgetState.self, from: data)
+            return (state, nil)
+        } catch {
+            return (BookWidgetState(), "Decode err")
+        }
+    }
+
+    static func load() -> BookWidgetState {
+        loadWithStatus().state
     }
 
     static func loadCoverImage(fileName: String) -> UIImage? {
