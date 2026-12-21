@@ -62,6 +62,10 @@
     <ItemGroup>
         <None Remove="Widgets\**" />
     </ItemGroup>
+    
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+      <PackageReference Include="WidgetCenterProxyBinding" Version="1.0.16" />
+    </ItemGroup>
 
     <!-- Embed compiled iOS WidgetKit extension when built by GitHub Actions -->
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' And Exists('Platforms/iOS/BookViewerWidgets/Release-iphoneos/BookViewerWidgets.appex')">
