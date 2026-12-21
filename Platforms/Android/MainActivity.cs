@@ -8,4 +8,22 @@ namespace BookViewer.Maui
     public class MainActivity : MauiAppCompatActivity
     {
     }
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        HandleWidgetIntent(Intent);
+    }
+    
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        HandleWidgetIntent(intent);
+    }
+    
+    private static void HandleWidgetIntent(Intent? intent)
+    {
+        var folder = intent?.GetStringExtra("widget_open_book_folder");
+        if (!string.IsNullOrEmpty(folder))
+            BookViewer.Services.WidgetDataService.RequestOpenBookFromWidget(folder);
+    }
 }
