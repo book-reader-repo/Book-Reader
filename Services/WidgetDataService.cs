@@ -3,9 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace BookViewer.Services
 {
@@ -26,126 +24,38 @@ namespace BookViewer.Services
         public int LastPageIndex { get; set; } = -1;
         public int LastTotalPages { get; set; }
         public long GrandTotalSeconds { get; set; }
+        public string LastUpdatedUtc { get; set; } = "";
         public List<WidgetBookTimeEntry> BookTimes { get; set; } = new();
     }
 
     public static class WidgetDataService
     {
         public const string DefaultAppGroupId = "group.com.bookviewer.ios";
+        public const string StateFileName = "widget_state.json";
 
         private static readonly object _lock = new();
-        private static string? _resolvedAppGroupId;
 
         public static string LastWriteStatus { get; private set; } = "not written yet";
 
-        public static string AppGroupId
+        // Kept for backwards compatibility with any existing references.
+        public static string AppGroupId => DefaultAppGroupId;
+
+        public static string ExportDirectory
         {
             get
             {
 #if IOS
-                return _resolvedAppGroupId ??= ResolveAppGroupId();
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    "BookViewer",
+                    "Widget");
 #else
-                return DefaultAppGroupId;
+                return FileSystem.AppDataDirectory;
 #endif
             }
         }
 
-#if IOS
-        private static string ResolveAppGroupId()
-        {
-            var candidates = new List<string>();
-
-            try
-            {
-                var profilePath = Path.Combine(Foundation.NSBundle.MainBundle.BundlePath, "embedded.mobileprovision");
-                if (File.Exists(profilePath))
-                {
-                    var bytes = File.ReadAllBytes(profilePath);
-                    var startMarker = Encoding.ASCII.GetBytes("<?xml");
-                    var endMarker = Encoding.ASCII.GetBytes("</plist>");
-                    int start = bytes.AsSpan().IndexOf(startMarker);
-                    if (start >= 0)
-                    {
-                        int endRel = bytes.AsSpan(start).IndexOf(endMarker);
-                        if (endRel >= 0)
-                        {
-                            var xml = Encoding.UTF8.GetString(bytes, start, endRel + endMarker.Length);
-                            var arrMatch = Regex.Match(
-                                xml,
-                                @"<key>\s*com\.apple\.security\.application-groups\s*</key>\s*<array>(.*?)</array>",
-                                RegexOptions.Singleline);
-                            if (arrMatch.Success)
-                            {
-                                foreach (Match m in Regex.Matches(arrMatch.Groups[1].Value, @"<string>\s*([^<\s]+)\s*</string>"))
-                                    candidates.Add(m.Groups[1].Value);
-                            }
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            try
-            {
-                if (Foundation.NSBundle.MainBundle.ObjectForInfoDictionary("ALTAppGroups") is Foundation.NSArray altGroups)
-                {
-                    for (nuint i = 0; i < altGroups.Count; i++)
-                    {
-                        var g = altGroups.GetItem<Foundation.NSString>(i)?.ToString();
-                        if (!string.IsNullOrWhiteSpace(g) && !candidates.Contains(g, StringComparer.Ordinal))
-                            candidates.Add(g);
-                    }
-                }
-            }
-            catch { }
-
-            // 1. Exact default match
-            if (TryGetContainerPath(DefaultAppGroupId) != null)
-                return DefaultAppGroupId;
-
-            // 2. Team-suffixed default prefix (e.g., group.com.bookviewer.ios.TEAMID)
-            var prefix = DefaultAppGroupId + ".";
-            foreach (var group in candidates)
-            {
-                if (group.StartsWith(prefix, StringComparison.Ordinal) && TryGetContainerPath(group) != null)
-                    return group;
-            }
-
-            // 3. Any remaining granted App Group returned by the provisioning profile or ALTAppGroups
-            foreach (var group in candidates)
-            {
-                if (!string.IsNullOrWhiteSpace(group) && TryGetContainerPath(group) != null)
-                    return group;
-            }
-
-            return DefaultAppGroupId;
-        }
-
-        private static string? TryGetContainerPath(string groupId)
-        {
-            try
-            {
-                var url = Foundation.NSFileManager.DefaultManager.GetContainerUrl(groupId);
-                return string.IsNullOrEmpty(url?.Path) ? null : url.Path;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-#endif
-
-        private static (string DirectoryPath, bool IsSharedGroup) ResolveSharedDirectory()
-        {
-#if IOS
-            var path = TryGetContainerPath(AppGroupId);
-            if (!string.IsNullOrEmpty(path))
-                return (path, true);
-#endif
-            return (FileSystem.AppDataDirectory, false);
-        }
-
-        private static string GetStatePath(string dir) => Path.Combine(dir, "widget_state.json");
+        private static string GetStatePath(string dir) => Path.Combine(dir, StateFileName);
 
         public static string? PendingLaunchBookFolder { get; set; }
         public static event EventHandler<string>? OnWidgetLaunchRequested;
@@ -161,8 +71,7 @@ namespace BookViewer.Services
         {
             lock (_lock)
             {
-                var (dir, _) = ResolveSharedDirectory();
-                return LoadStateUnsafe(dir);
+                return LoadStateUnsafe(ExportDirectory);
             }
         }
 
@@ -181,18 +90,23 @@ namespace BookViewer.Services
             return new WidgetState();
         }
 
-        private static void SaveStateUnsafe(string dir, bool isSharedGroup, WidgetState state)
+        private static void SaveStateUnsafe(string dir, WidgetState state)
         {
             try
             {
                 Directory.CreateDirectory(dir);
+                state.LastUpdatedUtc = DateTime.UtcNow.ToString("O");
+
                 var statePath = GetStatePath(dir);
                 var tempPath = statePath + ".tmp";
                 File.WriteAllText(tempPath, JsonSerializer.Serialize(state));
                 File.Move(tempPath, statePath, overwrite: true);
-                LastWriteStatus = isSharedGroup
-                    ? $"OK ({AppGroupId}, p{state.LastPageIndex + 1}/{state.LastTotalPages}, {state.GrandTotalSeconds}s)"
-                    : $"FALLBACK AppData (no group: {AppGroupId})";
+
+#if IOS
+                LastWriteStatus = $"OK (Documents/BookViewer/Widget, p{state.LastPageIndex + 1}/{state.LastTotalPages}, {state.GrandTotalSeconds}s)";
+#else
+                LastWriteStatus = $"OK (p{state.LastPageIndex + 1}/{state.LastTotalPages}, {state.GrandTotalSeconds}s)";
+#endif
             }
             catch (Exception ex)
             {
@@ -216,7 +130,7 @@ namespace BookViewer.Services
 
             lock (_lock)
             {
-                var (dir, isSharedGroup) = ResolveSharedDirectory();
+                var dir = ExportDirectory;
                 var state = LoadStateUnsafe(dir);
 
                 if (!string.IsNullOrWhiteSpace(safeFolder) && elapsedSeconds > 0)
@@ -249,9 +163,9 @@ namespace BookViewer.Services
                 state.LastCoverPath = coverPath ?? "";
                 state.LastPageIndex = pageIndex;
                 state.LastTotalPages = totalPages;
-                state.LastCoverFileName = CopyCoverToSharedContainer(dir, coverPath);
+                state.LastCoverFileName = CopyCoverToExportDirectory(dir, coverPath);
 
-                SaveStateUnsafe(dir, isSharedGroup, state);
+                SaveStateUnsafe(dir, state);
             }
 
             NotifyPlatformWidgets();
@@ -274,7 +188,7 @@ namespace BookViewer.Services
 
             lock (_lock)
             {
-                var (dir, isSharedGroup) = ResolveSharedDirectory();
+                var dir = ExportDirectory;
                 var state = LoadStateUnsafe(dir);
 
                 var entry = state.BookTimes.FirstOrDefault(b =>
@@ -299,34 +213,61 @@ namespace BookViewer.Services
 
                 entry.TotalSeconds += elapsedSeconds;
                 state.GrandTotalSeconds = state.BookTimes.Sum(b => b.TotalSeconds);
-                SaveStateUnsafe(dir, isSharedGroup, state);
+                SaveStateUnsafe(dir, state);
             }
 
             NotifyPlatformWidgets();
         }
 
-        private static string CopyCoverToSharedContainer(string sharedDir, string? sourceCoverPath)
+        private static string CopyCoverToExportDirectory(string targetDir, string? sourceCoverPath)
         {
 #if IOS
             try
             {
-                if (!string.IsNullOrEmpty(sourceCoverPath) && File.Exists(sourceCoverPath))
+                Directory.CreateDirectory(targetDir);
+
+                if (string.IsNullOrEmpty(sourceCoverPath) || !File.Exists(sourceCoverPath))
                 {
-                    Directory.CreateDirectory(sharedDir);
-                    var ext = Path.GetExtension(sourceCoverPath);
-                    if (string.IsNullOrEmpty(ext)) ext = ".png";
-                    var fileName = $"continue_cover{ext}";
-                    var dest = Path.Combine(sharedDir, fileName);
-                    File.Copy(sourceCoverPath, dest, overwrite: true);
-                    return fileName;
+                    CleanupStaleCovers(targetDir, keepFileName: null);
+                    return "";
                 }
+
+                var ext = Path.GetExtension(sourceCoverPath);
+                if (string.IsNullOrEmpty(ext)) ext = ".png";
+                var fileName = $"continue_cover{ext}";
+                var dest = Path.Combine(targetDir, fileName);
+                var temp = dest + ".tmp";
+
+                File.Copy(sourceCoverPath, temp, overwrite: true);
+                File.Move(temp, dest, overwrite: true);
+
+                CleanupStaleCovers(targetDir, keepFileName: fileName);
+                return fileName;
             }
-            catch { }
-            return "";
+            catch
+            {
+                return "";
+            }
 #else
             return "";
 #endif
         }
+
+#if IOS
+        private static void CleanupStaleCovers(string targetDir, string? keepFileName)
+        {
+            foreach (var path in Directory.GetFiles(targetDir, "continue_cover.*"))
+            {
+                var name = Path.GetFileName(path);
+                if (!string.IsNullOrEmpty(keepFileName) &&
+                    string.Equals(name, keepFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                try { File.Delete(path); } catch { }
+            }
+        }
+#endif
 
         public static string FormatDuration(long totalSeconds)
         {
