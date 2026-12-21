@@ -1,11 +1,17 @@
 import SwiftUI
 import UIKit
 import WidgetKit
+#if canImport(AppIntents)
+import AppIntents
+#endif
 
 enum WidgetConfig {
     static let defaultAppGroupId = "group.com.bookviewer.ios"
-    static let appGroupId: String = resolveAppGroupId()
     static let stateFileName = "widget_state.json"
+
+    static var appGroupId: String {
+        resolveAccessibleContainers().containers.first?.groupId ?? defaultAppGroupId
+    }
 
     private static func readGroupsFromProvisioningProfile() -> [String] {
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
@@ -25,35 +31,43 @@ enum WidgetConfig {
         return groups
     }
 
-    private static func resolveAppGroupId() -> String {
-        var candidates = readGroupsFromProvisioningProfile()
-        if let altGroups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
-            for group in altGroups where !candidates.contains(group) {
-                candidates.append(group)
-            }
+    static func resolveAccessibleContainers() -> (containers: [(groupId: String, url: URL)], provCount: Int, altCount: Int) {
+        let provGroups = readGroupsFromProvisioningProfile()
+        let altGroups = (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]) ?? []
+
+        var allCandidates: [String] = [defaultAppGroupId]
+        for group in provGroups + altGroups where !group.isEmpty && !allCandidates.contains(group) {
+            allCandidates.append(group)
         }
 
-        // 1. Exact default match
-        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: defaultAppGroupId) != nil {
-            return defaultAppGroupId
-        }
-
-        // 2. Team-suffixed default prefix (e.g., group.com.bookviewer.ios.TEAMID)
+        var ownContainers: [(groupId: String, url: URL)] = []
+        var otherContainers: [(groupId: String, url: URL)] = []
         let prefix = defaultAppGroupId + "."
-        for group in candidates where group.hasPrefix(prefix) {
-            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
-                return group
+
+        for group in allCandidates {
+            guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {
+                continue
+            }
+            if group == defaultAppGroupId || group.hasPrefix(prefix) {
+                ownContainers.append((group, url))
+            } else {
+                otherContainers.append((group, url))
             }
         }
 
-        // 3. Any remaining granted App Group returned by the provisioning profile or ALTAppGroups
-        for group in candidates where !group.isEmpty {
-            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
-                return group
-            }
-        }
+        let selected = ownContainers.isEmpty ? otherContainers : ownContainers
+        return (selected, provGroups.count, altGroups.count)
+    }
 
-        return defaultAppGroupId
+    static func shortGroupLabel(_ groupId: String) -> String {
+        let prefix = defaultAppGroupId + "."
+        if groupId == defaultAppGroupId {
+            return "default"
+        }
+        if groupId.hasPrefix(prefix) {
+            return String(groupId.dropFirst(prefix.count))
+        }
+        return groupId
     }
 
     static func nextRefreshDate(minutes: Int = 15) -> Date {
@@ -97,6 +111,10 @@ enum WidgetConfig {
         components.host = "resume"
         components.queryItems = [URLQueryItem(name: "folder", value: folder)]
         return components.url
+    }
+
+    static var refreshURL: URL? {
+        URL(string: "bookviewer://refresh")
     }
 }
 
@@ -172,6 +190,7 @@ struct BookWidgetState: Codable, Sendable {
     var lastPageIndex: Int = -1
     var lastTotalPages: Int = 0
     var grandTotalSeconds: Int64 = 0
+    var lastUpdatedUtc: String? = nil
     var bookTimes: [BookTimeEntry] = []
 
     enum CodingKeys: String, CodingKey {
@@ -182,6 +201,7 @@ struct BookWidgetState: Codable, Sendable {
         case lastPageIndex = "LastPageIndex"
         case lastTotalPages = "LastTotalPages"
         case grandTotalSeconds = "GrandTotalSeconds"
+        case lastUpdatedUtc = "LastUpdatedUtc"
         case bookTimes = "BookTimes"
     }
 
@@ -199,30 +219,59 @@ struct BookWidgetState: Codable, Sendable {
     }
 
     static func loadWithStatus() -> (state: BookWidgetState, diagnostic: String?) {
-        guard let container = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: WidgetConfig.appGroupId
-        ) else {
-            return (BookWidgetState(), "No group: \(WidgetConfig.appGroupId)")
+        let info = WidgetConfig.resolveAccessibleContainers()
+        guard !info.containers.isEmpty else {
+            return (BookWidgetState(), "No group (p\(info.provCount)/a\(info.altCount))")
         }
 
-        let fileURL = container.appendingPathComponent(WidgetConfig.stateFileName)
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            return (BookWidgetState(), "No file in \(WidgetConfig.appGroupId)")
+        var bestState: BookWidgetState?
+        var bestDate: Date = .distantPast
+        var lastError: String?
+
+        for entry in info.containers {
+            var fileURL = entry.url.appendingPathComponent(WidgetConfig.stateFileName)
+            guard FileManager.default.fileExists(atPath: fileURL.path) else {
+                continue
+            }
+
+            // Keep widget state strictly on-device by excluding it from iCloud Backup.
+            var resourceValues = URLResourceValues()
+            resourceValues.isExcludedFromBackup = true
+            try? fileURL.setResourceValues(resourceValues)
+
+            let data: Data
+            do {
+                data = try Data(contentsOf: fileURL)
+            } catch {
+                lastError = "Read err: \(error.localizedDescription)"
+                continue
+            }
+
+            let state: BookWidgetState
+            do {
+                state = try JSONDecoder().decode(BookWidgetState.self, from: data)
+            } catch {
+                lastError = "Decode err (\(WidgetConfig.shortGroupLabel(entry.groupId)))"
+                continue
+            }
+
+            let modDate = (try? fileURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            if bestState == nil || modDate >= bestDate {
+                bestState = state
+                bestDate = modDate
+            }
         }
 
-        let data: Data
-        do {
-            data = try Data(contentsOf: fileURL)
-        } catch {
-            return (BookWidgetState(), "Read err: \(error.localizedDescription)")
+        if let bestState {
+            return (bestState, nil)
         }
 
-        do {
-            let state = try JSONDecoder().decode(BookWidgetState.self, from: data)
-            return (state, nil)
-        } catch {
-            return (BookWidgetState(), "Decode err")
+        if let lastError {
+            return (BookWidgetState(), lastError)
         }
+
+        let tested = info.containers.map { WidgetConfig.shortGroupLabel($0.groupId) }.joined(separator: ",")
+        return (BookWidgetState(), "No file [\(tested)] p\(info.provCount)/a\(info.altCount)")
     }
 
     static func load() -> BookWidgetState {
@@ -230,14 +279,25 @@ struct BookWidgetState: Codable, Sendable {
     }
 
     static func loadCoverImage(fileName: String) -> UIImage? {
-        guard !fileName.isEmpty,
-              let container = FileManager.default.containerURL(
-                  forSecurityApplicationGroupIdentifier: WidgetConfig.appGroupId
-              ) else {
-            return nil
+        guard !fileName.isEmpty else { return nil }
+        let info = WidgetConfig.resolveAccessibleContainers()
+        var bestImage: UIImage?
+        var bestDate: Date = .distantPast
+
+        for entry in info.containers {
+            let coverURL = entry.url.appendingPathComponent(fileName)
+            guard FileManager.default.fileExists(atPath: coverURL.path),
+                  let image = UIImage(contentsOfFile: coverURL.path) else {
+                continue
+            }
+            let modDate = (try? coverURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            if bestImage == nil || modDate >= bestDate {
+                bestImage = image
+                bestDate = modDate
+            }
         }
-        let coverURL = container.appendingPathComponent(fileName)
-        return UIImage(contentsOfFile: coverURL.path)
+
+        return bestImage
     }
 
     static var previewSample: BookWidgetState {
@@ -249,6 +309,7 @@ struct BookWidgetState: Codable, Sendable {
             lastPageIndex: 41,
             lastTotalPages: 120,
             grandTotalSeconds: 18540,
+            lastUpdatedUtc: nil,
             bookTimes: [
                 BookTimeEntry(folderPath: "1", title: "Modern Design Systems", totalSeconds: 7800),
                 BookTimeEntry(folderPath: "2", title: "Typography Essentials", totalSeconds: 5100),
@@ -307,5 +368,54 @@ struct BookCoverThumbnail: View {
                     .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
             )
             .shadow(color: Color.black.opacity(0.12), radius: 4, x: 0, y: 2)
+    }
+}
+
+#if canImport(AppIntents)
+@available(iOSApplicationExtension 17.0, iOS 17.0, *)
+struct RefreshWidgetsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Refresh BookViewer Widgets"
+    static let openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult {
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+#endif
+
+struct WidgetRefreshButton: View {
+    var body: some View {
+        #if canImport(AppIntents)
+        if #available(iOSApplicationExtension 17.0, iOS 17.0, *) {
+            Button(intent: RefreshWidgetsIntent()) {
+                refreshIcon
+            }
+            .buttonStyle(.plain)
+        } else {
+            fallbackLink
+        }
+        #else
+        fallbackLink
+        #endif
+    }
+
+    @ViewBuilder
+    private var fallbackLink: some View {
+        if let url = WidgetConfig.refreshURL {
+            Link(destination: url) {
+                refreshIcon
+            }
+        }
+    }
+
+    private var refreshIcon: some View {
+        Image(systemName: "arrow.clockwise.circle.fill")
+            .font(.system(size: 18, weight: .medium))
+            .foregroundColor(WidgetConfig.accentColor)
+            .widgetAccentableIfAvailable()
+            .padding(2)
+            .contentShape(Rectangle())
+            .accessibilityLabel(Text("Refresh widget"))
     }
 }
