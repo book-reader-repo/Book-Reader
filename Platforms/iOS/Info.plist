@@ -5,7 +5,7 @@
     <key>CFBundleDisplayName</key>
     <string>BookViewer</string>
     <key>CFBundleIdentifier</key>
-    <string>com.oxsolution.abacusviewer</string>
+    <string>com.bookviewer.ios</string>
     <key>CFBundleShortVersionString</key>
     <string>1.0.0</string>
     <key>CFBundleVersion</key>
@@ -34,7 +34,20 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
-    
+
+    <!-- Widget Deep Link URL Scheme -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.bookviewer.ios</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>bookviewer</string>
+            </array>
+        </dict>
+    </array>
+
     <!-- File Access -->
     <key>UIFileSharingEnabled</key>
     <true/>
@@ -42,7 +55,7 @@
     <true/>
     <key>UISupportsDocumentBrowser</key>
     <true/>
-    
+
     <!-- Document Types -->
     <key>CFBundleDocumentTypes</key>
     <array>
@@ -59,7 +72,7 @@
             </array>
         </dict>
     </array>
-    
+
     <!-- Network Access -->
     <key>NSAppTransportSecurity</key>
     <dict>
