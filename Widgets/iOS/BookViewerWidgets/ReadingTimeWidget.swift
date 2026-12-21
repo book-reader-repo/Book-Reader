@@ -4,21 +4,25 @@ import WidgetKit
 struct ReadingTimeEntry: TimelineEntry {
     let date: Date
     let state: BookWidgetState
+    let diagnostic: String?
 }
 
 struct ReadingTimeProvider: TimelineProvider {
     func placeholder(in context: Context) -> ReadingTimeEntry {
-        ReadingTimeEntry(date: Date(), state: .previewSample)
+        ReadingTimeEntry(date: Date(), state: .previewSample, diagnostic: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ReadingTimeEntry) -> Void) {
-        let state = context.isPreview ? .previewSample : BookWidgetState.load()
-        completion(ReadingTimeEntry(date: Date(), state: state))
+        let result: (state: BookWidgetState, diagnostic: String?) = context.isPreview
+            ? (BookWidgetState.previewSample, nil)
+            : BookWidgetState.loadWithStatus()
+        completion(ReadingTimeEntry(date: Date(), state: result.state, diagnostic: result.diagnostic))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ReadingTimeEntry>) -> Void) {
-        let entry = ReadingTimeEntry(date: Date(), state: BookWidgetState.load())
-        completion(Timeline(entries: [entry], policy: .atEnd))
+        let result = BookWidgetState.loadWithStatus()
+        let entry = ReadingTimeEntry(date: Date(), state: result.state, diagnostic: result.diagnostic)
+        completion(Timeline(entries: [entry], policy: .after(WidgetConfig.nextRefreshDate(minutes: 15))))
     }
 }
 
@@ -61,10 +65,10 @@ struct ReadingTimeWidgetView: View {
 
             if topFour.isEmpty {
                 Spacer(minLength: 0)
-                Text("Start reading to track your top books.")
+                Text(entry.diagnostic ?? "Start reading to track your top books.")
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
-                    .lineLimit(3)
+                    .lineLimit(4)
                 Spacer(minLength: 0)
             } else {
                 VStack(alignment: .leading, spacing: 5) {
@@ -129,13 +133,13 @@ struct ReadingTimeWidgetView: View {
             // Right top-4 leaderboard column
             if topFour.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("No reading time yet")
+                    Text(entry.diagnostic != nil ? "Widget read issue" : "No reading time yet")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.primary)
-                    Text("Open a book to start building your reading summary.")
+                    Text(entry.diagnostic ?? "Open a book to start building your reading summary.")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(4)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
