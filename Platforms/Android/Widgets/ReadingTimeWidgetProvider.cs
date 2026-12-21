@@ -5,6 +5,7 @@ using Android.Views;
 using Android.Widget;
 using BookViewer.Services;
 using System.Linq;
+using AndroidColor = Android.Graphics.Color;
 
 namespace BookViewer.Platforms.Android.Widgets
 {
@@ -24,17 +25,37 @@ namespace BookViewer.Platforms.Android.Widgets
                 .Take(4)
                 .ToList();
 
+            bool isDark = WidgetThemeHelper.IsDarkMode(context);
+            int layoutId = WidgetThemeHelper.ResolveLayout(
+                context, "widget_reading_time", Resource.Layout.widget_reading_time, isDark);
+            bool usingDedicatedDarkLayout = isDark && layoutId != Resource.Layout.widget_reading_time;
+
+            var primaryDark = AndroidColor.ParseColor("#F2EFE9");
+            var secondaryDark = AndroidColor.ParseColor("#A3A098"); // tweak to match your TextSecondaryDark
+
             int[] rowIds = { Resource.Id.rt_row_1, Resource.Id.rt_row_2, Resource.Id.rt_row_3, Resource.Id.rt_row_4 };
             int[] titleIds = { Resource.Id.rt_title_1, Resource.Id.rt_title_2, Resource.Id.rt_title_3, Resource.Id.rt_title_4 };
             int[] timeIds = { Resource.Id.rt_time_1, Resource.Id.rt_time_2, Resource.Id.rt_time_3, Resource.Id.rt_time_4 };
 
             foreach (var widgetId in appWidgetIds)
             {
-                var views = new RemoteViews(context.PackageName, Resource.Layout.widget_reading_time);
+                var views = new RemoteViews(context.PackageName, layoutId);
                 views.SetTextViewText(Resource.Id.rt_total_badge, WidgetDataService.FormatDuration(state.GrandTotalSeconds));
+
+                if (isDark && !usingDedicatedDarkLayout)
+                {
+                    WidgetThemeHelper.ApplyDarkDrawableIfExists(context, views, Resource.Id.widget_rt_root, "widget_bg");
+                    WidgetThemeHelper.ApplyDarkDrawableIfExists(context, views, Resource.Id.rt_total_badge, "widget_pill_bg");
+                }
 
                 for (int i = 0; i < 4; i++)
                 {
+                    if (isDark && !usingDedicatedDarkLayout)
+                    {
+                        views.SetTextColor(titleIds[i], primaryDark);
+                        views.SetTextColor(timeIds[i], secondaryDark);
+                    }
+
                     if (i < top4.Count)
                     {
                         views.SetViewVisibility(rowIds[i], ViewStates.Visible);
