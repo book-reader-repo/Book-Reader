@@ -131,6 +131,41 @@ jobs:
       - name: Verify Xcode Version
         run: xcodebuild -version
 
+      - name: Build iOS WidgetKit Extension (Unsigned)
+        run: |
+          set -e
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+          cd Widgets/iOS
+          xcodegen generate --spec project.yml
+
+          xcodebuild \
+            -project BookViewerWidgets.xcodeproj \
+            -target BookViewerWidgets \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+          APPEX_PATH=$(find build -name "BookViewerWidgets.appex" -type d | head -n 1)
+          if [ -z "$APPEX_PATH" ]; then
+            echo "Error: BookViewerWidgets.appex not found under Widgets/iOS/build"
+            find build -maxdepth 4
+            exit 1
+          fi
+          echo "Built widget extension: $APPEX_PATH"
+
+          cd "$GITHUB_WORKSPACE"
+          DEST="Platforms/iOS/BookViewerWidgets/Release-iphoneos"
+          rm -rf "Platforms/iOS/BookViewerWidgets"
+          mkdir -p "$DEST"
+          cp -R "Widgets/iOS/$APPEX_PATH" "$DEST/BookViewerWidgets.appex"
+          cp "Widgets/iOS/BookViewerWidgets.entitlements" "Platforms/iOS/BookViewerWidgets/BookViewerWidgets.entitlements"
+          ls -la "Platforms/iOS/BookViewerWidgets" "$DEST"
+
       - name: Install iOS Workload
         run: |
           dotnet workload install ios maui
@@ -145,6 +180,17 @@ jobs:
             -p:EnableCodeSigning=false \
             -p:BuildIpa=true \
             -p:IpaPackageDir="./publish-ios"
+
+      - name: Verify Widget Extension in IPA
+        run: |
+          set -e
+          IPA_PATH=$(find ./publish-ios -name "*.ipa" | head -n 1)
+          if [ -z "$IPA_PATH" ]; then
+            echo "Error: No IPA produced in ./publish-ios"
+            exit 1
+          fi
+          echo "Checking embedded PlugIns in $IPA_PATH..."
+          unzip -l "$IPA_PATH" | grep "PlugIns/BookViewerWidgets.appex/Info.plist"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
