@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Appwidget;
 using Android.Content;
+using Application = Android.App.Application;
 
 namespace BookViewer.Platforms.Android.Widgets
 {
