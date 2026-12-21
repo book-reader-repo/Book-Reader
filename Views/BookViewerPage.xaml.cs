@@ -22,6 +22,8 @@ public partial class BookViewerPage : ContentPage
     private int _targetStep = 0;
     private int _targetPageIndex = -1;
 
+    private DateTime? _readingSessionStartUtc;
+
     private static readonly object _logLock = new object();
     private static string _logFilePath = "";
 
@@ -60,7 +62,25 @@ public partial class BookViewerPage : ContentPage
         var key = Path.GetFileName(bookFolder?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
         return string.IsNullOrEmpty(key) ? "BookProgress_default" : $"BookProgress_{key}";
     }
-
+    
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _readingSessionStartUtc = DateTime.UtcNow;
+    }
+    
+    private void FlushReadingTime()
+    {
+        if (_readingSessionStartUtc == null || string.IsNullOrEmpty(_bookService.CurrentBookPath))
+            return;
+    
+        var elapsed = (long)(DateTime.UtcNow - _readingSessionStartUtc.Value).TotalSeconds;
+        _readingSessionStartUtc = DateTime.UtcNow;
+    
+        if (elapsed > 0)
+            Services.WidgetDataService.AddReadingTime(_bookService.CurrentBookPath, _bookService.BookTitle, elapsed);
+    }
+    
     private void SaveReadingProgress()
     {
         try
@@ -85,6 +105,19 @@ public partial class BookViewerPage : ContentPage
             Preferences.Default.Set($"{prefix}_TotalPages", _bookService.PageFiles.Count);
             Preferences.Default.Set($"{prefix}_SectionId", sectionDir);
             Preferences.Default.Set($"{prefix}_Step", step);
+            FlushReadingTime();
+            var dir = _bookService.CurrentBookPath;
+            var cover = Directory.Exists(dir)
+                ? new[] { Path.Combine(dir, "cover.png"), Path.Combine(dir, "cover.jpg") }.FirstOrDefault(File.Exists)
+                : null;
+            
+            Services.WidgetDataService.UpdateContinueReading(
+                dir,
+                _bookService.BookTitle,
+                Path.GetFileName(dir),
+                cover,
+                idx,
+                _bookService.PageFiles.Count);
         }
         catch (Exception ex)
         {
@@ -95,6 +128,7 @@ public partial class BookViewerPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        FlushReadingTime();
         SaveReadingProgress();
     }
 
