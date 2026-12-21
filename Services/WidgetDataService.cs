@@ -6,6 +6,9 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+#if IOS
+using System.Reflection;
+#endif
 
 namespace BookViewer.Services
 {
@@ -437,21 +440,229 @@ namespace BookViewer.Services
                 : $"{ts.Minutes}m";
         }
 
-        public static void NotifyPlatformWidgets()
+#if IOS
+        private static bool _proxyResolved;
+        private static object? _proxyTarget;
+        private static MethodInfo? _proxyReloadMethod;
+        private static string _proxyResolveNote = "not resolved";
+
+        private static bool TryResolveMethodOnType(
+            Type proxyType,
+            out object? target,
+            out MethodInfo? method,
+            out string diagnostic)
         {
-        #if ANDROID
-            Platforms.Android.Widgets.WidgetUpdater.UpdateAll();
-        #elif IOS
+            target = null;
+            method = null;
+
+            const BindingFlags StaticFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+            const BindingFlags InstanceFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+            var staticMethod = proxyType.GetMethods(StaticFlags)
+                .FirstOrDefault(m =>
+                    m.Name.Contains("ReloadAllTime", StringComparison.OrdinalIgnoreCase) &&
+                    m.GetParameters().Length == 0);
+
+            if (staticMethod != null)
+            {
+                method = staticMethod;
+                diagnostic = $"{proxyType.FullName}.{staticMethod.Name}";
+                return true;
+            }
+
+            object? instance = null;
+
+            var sharedProp = proxyType.GetProperties(StaticFlags)
+                .FirstOrDefault(p =>
+                    string.Equals(p.Name, "Shared", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(p.Name, "SharedInstance", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(p.Name, "Instance", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(p.Name, "Default", StringComparison.OrdinalIgnoreCase));
+            if (sharedProp != null)
+            {
+                try { instance = sharedProp.GetValue(null); } catch { }
+            }
+
+            if (instance == null)
+            {
+                var sharedField = proxyType.GetFields(StaticFlags)
+                    .FirstOrDefault(f =>
+                        string.Equals(f.Name, "Shared", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(f.Name, "SharedInstance", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(f.Name, "Instance", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(f.Name, "Default", StringComparison.OrdinalIgnoreCase));
+                if (sharedField != null)
+                {
+                    try { instance = sharedField.GetValue(null); } catch { }
+                }
+            }
+
+            if (instance == null)
+            {
+                var sharedMethod = proxyType.GetMethods(StaticFlags)
+                    .FirstOrDefault(m =>
+                        (string.Equals(m.Name, "Shared", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(m.Name, "GetShared", StringComparison.OrdinalIgnoreCase)) &&
+                        m.GetParameters().Length == 0);
+                if (sharedMethod != null)
+                {
+                    try { instance = sharedMethod.Invoke(null, null); } catch { }
+                }
+            }
+
+            if (instance == null)
+            {
+                var ctor = proxyType.GetConstructor(Type.EmptyTypes);
+                if (ctor != null)
+                {
+                    try { instance = ctor.Invoke(null); } catch { }
+                }
+            }
+
+            var instanceMethod = proxyType.GetMethods(InstanceFlags)
+                .FirstOrDefault(m =>
+                    m.Name.Contains("ReloadAllTime", StringComparison.OrdinalIgnoreCase) &&
+                    m.GetParameters().Length == 0);
+
+            if (instance != null && instanceMethod != null)
+            {
+                target = instance;
+                method = instanceMethod;
+                diagnostic = $"{proxyType.FullName}.{instanceMethod.Name}";
+                return true;
+            }
+
+            var names = string.Join(
+                ",",
+                proxyType.GetMethods(StaticFlags | InstanceFlags)
+                    .Select(m => m.Name)
+                    .Distinct()
+                    .Take(12));
+            diagnostic = $"member missing on {proxyType.FullName} (inst={instance != null}, methods={names})";
+            return false;
+        }
+
+        private static bool ResolveWidgetCenterProxy()
+        {
+            if (_proxyResolved)
+                return _proxyReloadMethod != null;
+
+            _proxyResolved = true;
+
             try
             {
-                WidgetCenterProxy.Shared.ReloadAllTimeLines();
-                LastWriteStatus = $"{LastWriteStatus} | proxy reloaded {DateTime.Now:HH:mm:ss}";
+                var assemblies = new List<Assembly>(AppDomain.CurrentDomain.GetAssemblies());
+                foreach (var name in new[] { "WidgetCenterProxyBinding", "WidgetCenterProxy" })
+                {
+                    try
+                    {
+                        var loaded = Assembly.Load(name);
+                        if (!assemblies.Contains(loaded))
+                            assemblies.Insert(0, loaded);
+                    }
+                    catch { }
+                }
+
+                var candidateTypes = new List<Type>();
+                foreach (var asm in assemblies)
+                {
+                    var asmName = asm.GetName().Name ?? "";
+                    if (asmName.StartsWith("System", StringComparison.OrdinalIgnoreCase) ||
+                        asmName.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(asmName, "mscorlib", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(asmName, "netstandard", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    Type[] types;
+                    try
+                    {
+                        types = asm.GetTypes();
+                    }
+                    catch (ReflectionTypeLoadException rtle)
+                    {
+                        types = rtle.Types.OfType<Type>().ToArray();
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+
+                    candidateTypes.AddRange(types.Where(t => !t.IsInterface));
+                }
+
+                var ordered = candidateTypes
+                    .Where(t =>
+                        t.Name.Contains("WidgetCenterProxy", StringComparison.OrdinalIgnoreCase) ||
+                        t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance)
+                            .Any(m => m.Name.Contains("ReloadAllTime", StringComparison.OrdinalIgnoreCase) &&
+                                      m.GetParameters().Length == 0))
+                    .OrderBy(t =>
+                        string.Equals(t.Name, "WidgetCenterProxy", StringComparison.OrdinalIgnoreCase) ? 0 :
+                        t.Name.Contains("WidgetCenterProxy", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+                    .ToList();
+
+                string? lastDiag = null;
+                foreach (var type in ordered)
+                {
+                    if (TryResolveMethodOnType(type, out var target, out var method, out var diag))
+                    {
+                        _proxyTarget = target;
+                        _proxyReloadMethod = method;
+                        _proxyResolveNote = diag;
+                        return true;
+                    }
+                    lastDiag = diag;
+                }
+
+                _proxyResolveNote = lastDiag ?? "proxy type not found";
+                return false;
             }
             catch (Exception ex)
             {
-                LastWriteStatus = $"{LastWriteStatus} | proxy err: {ex.Message}";
+                _proxyResolveNote = $"proxy resolve err: {ex.GetType().Name}: {ex.Message}";
+                return false;
             }
-        #endif
+        }
+
+        private static void ReloadWidgetsViaBinding()
+        {
+            try
+            {
+                if (!ResolveWidgetCenterProxy() || _proxyReloadMethod == null)
+                {
+                    lock (_lock)
+                    {
+                        LastWriteStatus = $"{LastWriteStatus} | {_proxyResolveNote}";
+                    }
+                    return;
+                }
+
+                _proxyReloadMethod.Invoke(_proxyTarget, null);
+                lock (_lock)
+                {
+                    LastWriteStatus = $"{LastWriteStatus} | proxy reloaded {DateTime.Now:HH:mm:ss} ({_proxyResolveNote})";
+                }
+            }
+            catch (Exception ex)
+            {
+                var inner = ex.InnerException ?? ex;
+                lock (_lock)
+                {
+                    LastWriteStatus = $"{LastWriteStatus} | proxy err: {inner.GetType().Name}: {inner.Message}";
+                }
+            }
+        }
+#endif
+
+        public static void NotifyPlatformWidgets()
+        {
+#if ANDROID
+            Platforms.Android.Widgets.WidgetUpdater.UpdateAll();
+#elif IOS
+            ReloadWidgetsViaBinding();
+#endif
         }
     }
 }
