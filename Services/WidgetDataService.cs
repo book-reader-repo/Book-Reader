@@ -20,6 +20,7 @@ namespace BookViewer.Services
         public string LastBookTitle { get; set; } = "";
         public string LastBookIdLabel { get; set; } = "";
         public string LastCoverPath { get; set; } = "";
+        public string LastCoverFileName { get; set; } = "";
         public int LastPageIndex { get; set; } = -1;
         public int LastTotalPages { get; set; }
         public long GrandTotalSeconds { get; set; }
@@ -28,8 +29,24 @@ namespace BookViewer.Services
 
     public static class WidgetDataService
     {
+        public const string AppGroupId = "group.com.bookviewer.ios";
+
         private static readonly object _lock = new();
-        private static string StatePath => Path.Combine(FileSystem.AppDataDirectory, "widget_state.json");
+
+        private static string SharedDirectory
+        {
+            get
+            {
+#if IOS
+                var url = Foundation.NSFileManager.DefaultManager.GetContainerUrl(AppGroupId);
+                if (!string.IsNullOrEmpty(url?.Path))
+                    return url.Path;
+#endif
+                return FileSystem.AppDataDirectory;
+            }
+        }
+
+        private static string StatePath => Path.Combine(SharedDirectory, "widget_state.json");
 
         public static string? PendingLaunchBookFolder { get; set; }
         public static event EventHandler<string>? OnWidgetLaunchRequested;
@@ -49,8 +66,7 @@ namespace BookViewer.Services
                 {
                     if (File.Exists(StatePath))
                     {
-                        var json = File.ReadAllText(StatePath);
-                        var state = JsonSerializer.Deserialize<WidgetState>(json);
+                        var state = JsonSerializer.Deserialize<WidgetState>(File.ReadAllText(StatePath));
                         if (state != null) return state;
                     }
                 }
@@ -65,8 +81,8 @@ namespace BookViewer.Services
             {
                 try
                 {
-                    var json = JsonSerializer.Serialize(state);
-                    File.WriteAllText(StatePath, json);
+                    Directory.CreateDirectory(SharedDirectory);
+                    File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
                 }
                 catch { }
             }
@@ -81,14 +97,41 @@ namespace BookViewer.Services
             int pageIndex,
             int totalPages)
         {
+            var safeFolder = folderPath ?? "";
             var state = LoadState();
-            state.LastBookFolder = folderPath ?? "";
-            state.LastBookTitle = string.IsNullOrWhiteSpace(title) ? Path.GetFileName(folderPath) : title;
+            state.LastBookFolder = safeFolder;
+            state.LastBookTitle = string.IsNullOrWhiteSpace(title)
+                ? (Path.GetFileName(safeFolder) ?? "")
+                : title;
             state.LastBookIdLabel = bookIdLabel ?? "";
             state.LastCoverPath = coverPath ?? "";
             state.LastPageIndex = pageIndex;
             state.LastTotalPages = totalPages;
+            state.LastCoverFileName = CopyCoverToSharedContainer(coverPath);
             SaveState(state);
+        }
+
+        private static string CopyCoverToSharedContainer(string? sourceCoverPath)
+        {
+#if IOS
+            try
+            {
+                if (!string.IsNullOrEmpty(sourceCoverPath) && File.Exists(sourceCoverPath))
+                {
+                    Directory.CreateDirectory(SharedDirectory);
+                    var ext = Path.GetExtension(sourceCoverPath);
+                    if (string.IsNullOrEmpty(ext)) ext = ".png";
+                    var fileName = $"continue_cover{ext}";
+                    var dest = Path.Combine(SharedDirectory, fileName);
+                    File.Copy(sourceCoverPath, dest, overwrite: true);
+                    return fileName;
+                }
+            }
+            catch { }
+            return "";
+#else
+            return "";
+#endif
         }
 
         public static void AddReadingTime(string folderPath, string title, long elapsedSeconds)
@@ -104,7 +147,9 @@ namespace BookViewer.Services
                 entry = new WidgetBookTimeEntry
                 {
                     FolderPath = folderPath,
-                    Title = string.IsNullOrWhiteSpace(title) ? Path.GetFileName(folderPath) : title,
+                    Title = string.IsNullOrWhiteSpace(title)
+                        ? (Path.GetFileName(folderPath) ?? "")
+                        : title,
                     TotalSeconds = 0
                 };
                 state.BookTimes.Add(entry);
@@ -123,9 +168,9 @@ namespace BookViewer.Services
         {
             if (totalSeconds < 60) return $"{totalSeconds}s";
             var ts = TimeSpan.FromSeconds(totalSeconds);
-            if (ts.TotalHours >= 1)
-                return $"{(int)ts.TotalHours}h {ts.Minutes}m";
-            return $"{ts.Minutes}m";
+            return ts.TotalHours >= 1
+                ? $"{(int)ts.TotalHours}h {ts.Minutes}m"
+                : $"{ts.Minutes}m";
         }
 
         public static void NotifyPlatformWidgets()
