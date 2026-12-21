@@ -24,6 +24,7 @@ public partial class BookViewerPage : ContentPage
     private int _targetStep = 0;
     private int _targetPageIndex = -1;
     private DateTime? _readingSessionStartUtc;
+    private Window? _attachedWindow;
 
     private static readonly object _logLock = new object();
     private static string _logFilePath = "";
@@ -88,19 +89,17 @@ public partial class BookViewerPage : ContentPage
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    private void FlushReadingTime()
+    private long ConsumeElapsedReadingSeconds(bool pauseTimer)
     {
         if (_readingSessionStartUtc == null || string.IsNullOrEmpty(_bookService.CurrentBookPath))
-            return;
+            return 0;
 
         var elapsed = (long)(DateTime.UtcNow - _readingSessionStartUtc.Value).TotalSeconds;
-        _readingSessionStartUtc = DateTime.UtcNow;
-
-        if (elapsed > 0)
-            WidgetDataService.AddReadingTime(_bookService.CurrentBookPath, _bookService.BookTitle, elapsed);
+        _readingSessionStartUtc = pauseTimer ? null : DateTime.UtcNow;
+        return elapsed > 0 ? elapsed : 0;
     }
 
-    private void SaveReadingProgress()
+    private void SaveReadingProgress(bool pauseTimer = false)
     {
         try
         {
@@ -125,20 +124,22 @@ public partial class BookViewerPage : ContentPage
             Preferences.Default.Set($"{prefix}_SectionId", sectionDir);
             Preferences.Default.Set($"{prefix}_Step", step);
 
-            FlushReadingTime();
-
+            var elapsed = ConsumeElapsedReadingSeconds(pauseTimer);
             var dir = _bookService.CurrentBookPath;
             var bookId = ExtractBookIdFromFolder(dir);
             var bookIdLabel = string.IsNullOrEmpty(bookId) ? Path.GetFileName(dir) : $"#{bookId}";
             var cover = FindCoverImage(dir, bookId);
 
-            WidgetDataService.UpdateContinueReading(
+            WidgetDataService.UpdateProgressAndTime(
                 dir,
                 _bookService.BookTitle,
                 bookIdLabel,
                 cover,
                 idx,
-                _bookService.PageFiles.Count);
+                _bookService.PageFiles.Count,
+                elapsed);
+
+            Log($"Widget: {WidgetDataService.LastWriteStatus}");
         }
         catch (Exception ex)
         {
@@ -146,17 +147,47 @@ public partial class BookViewerPage : ContentPage
         }
     }
 
+    private void OnWindowStopped(object? sender, EventArgs e)
+    {
+        SaveReadingProgress(pauseTimer: true);
+    }
+
+    private void OnWindowResumed(object? sender, EventArgs e)
+    {
+        _readingSessionStartUtc = DateTime.UtcNow;
+    }
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
         _readingSessionStartUtc = DateTime.UtcNow;
+
+        if (_attachedWindow != null)
+        {
+            _attachedWindow.Stopped -= OnWindowStopped;
+            _attachedWindow.Resumed -= OnWindowResumed;
+        }
+
+        _attachedWindow = Window;
+        if (_attachedWindow != null)
+        {
+            _attachedWindow.Stopped += OnWindowStopped;
+            _attachedWindow.Resumed += OnWindowResumed;
+        }
     }
 
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        FlushReadingTime();
-        SaveReadingProgress();
+
+        if (_attachedWindow != null)
+        {
+            _attachedWindow.Stopped -= OnWindowStopped;
+            _attachedWindow.Resumed -= OnWindowResumed;
+            _attachedWindow = null;
+        }
+
+        SaveReadingProgress(pauseTimer: true);
     }
 
     public BookViewerPage(string bookFolder, int startFolio)
