@@ -1,7 +1,9 @@
+using BookViewer.Services;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web;
@@ -21,7 +23,6 @@ public partial class BookViewerPage : ContentPage
     private string _targetSectionId = "";
     private int _targetStep = 0;
     private int _targetPageIndex = -1;
-
     private DateTime? _readingSessionStartUtc;
 
     private static readonly object _logLock = new object();
@@ -62,25 +63,43 @@ public partial class BookViewerPage : ContentPage
         var key = Path.GetFileName(bookFolder?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
         return string.IsNullOrEmpty(key) ? "BookProgress_default" : $"BookProgress_{key}";
     }
-    
-    protected override void OnAppearing()
+
+    private static string ExtractBookIdFromFolder(string dir)
     {
-        base.OnAppearing();
-        _readingSessionStartUtc = DateTime.UtcNow;
+        var folderName = Path.GetFileName(dir?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
+        if (folderName.StartsWith("book_", StringComparison.OrdinalIgnoreCase))
+            return folderName.Substring(5);
+        return folderName;
     }
-    
+
+    private static string? FindCoverImage(string dir, string bookId)
+    {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            return null;
+
+        var candidates = new[]
+        {
+            Path.Combine(dir, $"{bookId}.png"),
+            Path.Combine(dir, $"book_{bookId}.png"),
+            Path.Combine(dir, "cover.png"),
+            Path.Combine(dir, "cover.jpg"),
+            Path.Combine(dir, "images", $"book_{bookId}.png"),
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
     private void FlushReadingTime()
     {
         if (_readingSessionStartUtc == null || string.IsNullOrEmpty(_bookService.CurrentBookPath))
             return;
-    
+
         var elapsed = (long)(DateTime.UtcNow - _readingSessionStartUtc.Value).TotalSeconds;
         _readingSessionStartUtc = DateTime.UtcNow;
-    
+
         if (elapsed > 0)
-            Services.WidgetDataService.AddReadingTime(_bookService.CurrentBookPath, _bookService.BookTitle, elapsed);
+            WidgetDataService.AddReadingTime(_bookService.CurrentBookPath, _bookService.BookTitle, elapsed);
     }
-    
+
     private void SaveReadingProgress()
     {
         try
@@ -105,16 +124,18 @@ public partial class BookViewerPage : ContentPage
             Preferences.Default.Set($"{prefix}_TotalPages", _bookService.PageFiles.Count);
             Preferences.Default.Set($"{prefix}_SectionId", sectionDir);
             Preferences.Default.Set($"{prefix}_Step", step);
+
             FlushReadingTime();
+
             var dir = _bookService.CurrentBookPath;
-            var cover = Directory.Exists(dir)
-                ? new[] { Path.Combine(dir, "cover.png"), Path.Combine(dir, "cover.jpg") }.FirstOrDefault(File.Exists)
-                : null;
-            
-            Services.WidgetDataService.UpdateContinueReading(
+            var bookId = ExtractBookIdFromFolder(dir);
+            var bookIdLabel = string.IsNullOrEmpty(bookId) ? Path.GetFileName(dir) : $"#{bookId}";
+            var cover = FindCoverImage(dir, bookId);
+
+            WidgetDataService.UpdateContinueReading(
                 dir,
                 _bookService.BookTitle,
-                Path.GetFileName(dir),
+                bookIdLabel,
                 cover,
                 idx,
                 _bookService.PageFiles.Count);
@@ -123,6 +144,12 @@ public partial class BookViewerPage : ContentPage
         {
             Log($"SaveReadingProgress err: {ex.Message}");
         }
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _readingSessionStartUtc = DateTime.UtcNow;
     }
 
     protected override void OnDisappearing()
@@ -332,7 +359,7 @@ public partial class BookViewerPage : ContentPage
             await OpenLogAsync();
     }
 
-    private async void OnWebViewNavigating(object sender, WebNavigatingEventArgs e)
+    private async void OnWebViewNavigating(object? sender, WebNavigatingEventArgs e)
     {
         var url = e.Url;
         if (string.IsNullOrEmpty(url)) return;
@@ -554,7 +581,7 @@ public partial class BookViewerPage : ContentPage
         }
     }
 
-    private async Task OpenAssessmentAsync(string elId, string poolType, string groupFromUrl = null)
+    private async Task OpenAssessmentAsync(string elId, string poolType, string? groupFromUrl = null)
     {
         try
         {
