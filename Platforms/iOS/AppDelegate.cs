@@ -4,7 +4,7 @@ using System;
 using System.Web;
 using UIKit;
 
-namespace BookViewer;
+namespace BookViewer.Maui; // match the exact namespace in MauiProgram.cs & Program.cs
 
 [Register("AppDelegate")]
 public class AppDelegate : MauiUIApplicationDelegate
