@@ -6,6 +6,7 @@ using Android.Widget;
 using BookViewer.Services;
 using System.Linq;
 using AndroidColor = Android.Graphics.Color;
+using Resource = global::BookViewer.Maui.Resource;
 
 namespace BookViewer.Platforms.Android.Widgets
 {
