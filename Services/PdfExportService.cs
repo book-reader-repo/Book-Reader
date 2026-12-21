@@ -31,7 +31,7 @@ namespace BookViewer.Services
     public class PdfExportService
     {
         private readonly BookService _bookService;
-        private readonly List<string> _extractedFontPaths = new();
+        private string? _extractedFontPath;
 
         public event EventHandler<int>? OnProgress;
         public event EventHandler<string>? OnComplete;
@@ -130,7 +130,7 @@ namespace BookViewer.Services
         {
             var tempDir = Path.Combine(Path.GetTempPath(), "BookViewerPdfExport_" + Guid.NewGuid().ToString("N"));
             string stage = "init";
-            _extractedFontPaths.Clear();
+            _extractedFontPath = null;
 
             try
             {
@@ -165,8 +165,7 @@ namespace BookViewer.Services
                     var pageDir = Path.GetDirectoryName(filePath);
 
                     stage = $"page {i + 1}: prepare assets";
-                    string sharedHtml = _bookService.RewriteStagedHttpUrlsToFileUris(rawHtml);
-                    sharedHtml = await ExtractDataUriImagesAsync(sharedHtml, tempDir, i);
+                    string sharedHtml = await ExtractDataUriImagesAsync(rawHtml, tempDir, i);
                     sharedHtml = SanitizeUris(sharedHtml);
                     sharedHtml = ResolveButtonIconSources(sharedHtml, pageDir);
 
@@ -1154,7 +1153,7 @@ namespace BookViewer.Services
     @page {{ size: {widthPt}pt {heightPt}pt; margin: 0 !important; }}
     html, body {{ margin: 0 !important; padding: 0 !important; width: {widthPt}pt !important; height: {heightPt}pt !important; overflow: visible !important; background: #fff !important; }}
     .page-container {{ position: relative !important; width: {widthPt}pt !important; height: {heightPt}pt !important; transform: scale(1) !important; transform-origin: top left !important; margin: 0 !important; }}
-    
+    img {{ max-width: 100% !important; height: auto !important; }}
 
     /* Keep base page buttons visible (resbtn, splitpane, enabled has2btn/redbtn/hsgbtn); hide only answer/note content initially */
     pane.redAnswer {{ display: block !important; visibility: visible !important; background: transparent !important; }}
@@ -2243,36 +2242,23 @@ namespace BookViewer.Services
                 }
             }
 
-            if (_extractedFontPaths.Count > 0)
+            if (_extractedFontPath != null && File.Exists(_extractedFontPath))
             {
-                foreach (var path in _extractedFontPaths)
-                {
-                    if (File.Exists(path))
-                    {
-                        try { provider.AddFont(path); anyRegistered = true; } catch { }
-                    }
-                }
+                try { provider.AddFont(_extractedFontPath); anyRegistered = true; } catch { }
             }
             else
             {
-                int fontIdx = 0;
                 foreach (Match fontFace in Regex.Matches(html, @"@font-face\s*\{[^}]*\}", RegexOptions.IgnoreCase))
                 {
-                    var b64 = Regex.Match(fontFace.Value, @"data:([^;]+);base64,([^""'\)]+)", RegexOptions.IgnoreCase);
+                    var b64 = Regex.Match(fontFace.Value, @"base64,([^""']+)\)", RegexOptions.IgnoreCase);
                     if (!b64.Success) continue;
                     try
                     {
-                        string mime = b64.Groups[1].Value.ToLowerInvariant();
-                        string ext = mime.Contains("otf") ? ".otf"
-                                   : mime.Contains("woff2") ? ".woff2"
-                                   : mime.Contains("woff") ? ".woff"
-                                   : ".ttf";
-            
-                        string fontPath = Path.Combine(tempDir, $"book_font_{fontIdx++}{ext}");
-                        await File.WriteAllBytesAsync(fontPath, Convert.FromBase64String(b64.Groups[2].Value));
-                        provider.AddFont(fontPath);
-                        _extractedFontPaths.Add(fontPath);
+                        _extractedFontPath = Path.Combine(tempDir, "book_font.ttf");
+                        await File.WriteAllBytesAsync(_extractedFontPath, Convert.FromBase64String(b64.Groups[1].Value));
+                        provider.AddFont(_extractedFontPath);
                         anyRegistered = true;
+                        break;
                     }
                     catch { }
                 }
