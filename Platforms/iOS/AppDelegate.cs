@@ -1,10 +1,32 @@
-﻿using Foundation;
+using BookViewer.Services;
+using Foundation;
+using System;
+using System.Web;
+using UIKit;
 
-namespace BookViewer.Maui
+namespace BookViewer;
+
+[Register("AppDelegate")]
+public class AppDelegate : MauiUIApplicationDelegate
 {
-    [Register("AppDelegate")]
-    public class AppDelegate : MauiUIApplicationDelegate
+    protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
+
+    public override bool OpenUrl(UIApplication application, NSUrl url, NSDictionary options)
     {
-        protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
+        if (url?.AbsoluteString is string raw &&
+            Uri.TryCreate(raw, UriKind.Absolute, out var uri) &&
+            string.Equals(uri.Scheme, "bookviewer", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(uri.Host, "resume", StringComparison.OrdinalIgnoreCase))
+        {
+            var query = HttpUtility.ParseQueryString(uri.Query);
+            var folder = query["folder"];
+            if (!string.IsNullOrEmpty(folder))
+            {
+                WidgetDataService.RequestOpenBookFromWidget(folder);
+                return true;
+            }
+        }
+
+        return base.OpenUrl(application, url, options);
     }
 }
