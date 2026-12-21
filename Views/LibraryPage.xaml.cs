@@ -119,14 +119,32 @@ namespace BookViewer.Views
             InitializeComponent();
             NavigationPage.SetHasNavigationBar(this, false);
             LoadBooks();
+            WidgetDataService.OnWidgetLaunchRequested += async (s, folder) =>
+            {
+                await Dispatcher.DispatchAsync(() => OpenPendingWidgetBookAsync(folder));
+            };
         }
 
         protected override void OnAppearing()
         {
             base.OnAppearing();
             LoadBooks();
+        
+            if (!string.IsNullOrEmpty(WidgetDataService.PendingLaunchBookFolder))
+            {
+                var folder = WidgetDataService.PendingLaunchBookFolder;
+                WidgetDataService.PendingLaunchBookFolder = null;
+                _ = OpenPendingWidgetBookAsync(folder);
+            }
         }
-
+        
+        private async Task OpenPendingWidgetBookAsync(string folderPath)
+        {
+            var book = _allBooks.FirstOrDefault(b =>
+                string.Equals(b.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase));
+            if (book != null)
+                await ResumeReadingAsync(book);
+        }
         private static string GetBookPrefPrefix(string bookFolder)
         {
             var key = Path.GetFileName(bookFolder?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? "");
