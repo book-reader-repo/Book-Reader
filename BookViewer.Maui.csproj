@@ -16,15 +16,15 @@
         <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
 
         <!-- iOS -->
-        <SupportedOSPlatformVersion Condition="'$(TargetFramework) == 'net9.0-ios'">14.0</SupportedOSPlatformVersion>
-        <CodesignEntitlements Condition="'$(TargetFramework) == 'net9.0-ios'">Platforms/iOS/Entitlements.plist</CodesignEntitlements>
+        <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net9.0-ios'">14.0</SupportedOSPlatformVersion>
+        <CodesignEntitlements Condition="'$(TargetFramework)' == 'net9.0-ios'">Platforms/iOS/Entitlements.plist</CodesignEntitlements>
 
         <!-- Mac Catalyst -->
-        <SupportedOSPlatformVersion Condition="'$(TargetFramework) == 'net9.0-maccatalyst'">15.0</SupportedOSPlatformVersion>
-        <CodesignEntitlements Condition="'$(TargetFramework) == 'net9.0-maccatalyst'">Platforms/MacCatalyst/Entitlements.plist</CodesignEntitlements>
+        <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net9.0-maccatalyst'">15.0</SupportedOSPlatformVersion>
+        <CodesignEntitlements Condition="'$(TargetFramework)' == 'net9.0-maccatalyst'">Platforms/MacCatalyst/Entitlements.plist</CodesignEntitlements>
 
         <!-- Android -->
-        <SupportedOSPlatformVersion Condition="'$(TargetFramework) == 'net9.0-android'">21.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net9.0-android'">21.0</SupportedOSPlatformVersion>
         <AndroidPackageFormat>apk</AndroidPackageFormat>
         <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
         <AndroidUseAapt2>true</AndroidUseAapt2>
@@ -35,9 +35,9 @@
         <AndroidUseAssemblyStore>false</AndroidUseAssemblyStore>
 
         <!-- Windows -->
-        <SupportedOSPlatformVersion Condition="'$(TargetFramework) == 'net9.0-windows10.0.19041.0'">10.0.17763.0</SupportedOSPlatformVersion>
-        <TargetPlatformMinVersion Condition="'$(TargetFramework) == 'net9.0-windows10.0.19041.0'">10.0.17763.0</TargetPlatformMinVersion>
-        <WindowsPackageType Condition="'$(TargetFramework) == 'net9.0-windows10.0.19041.0'">None</WindowsPackageType>
+        <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net9.0-windows10.0.19041.0'">10.0.17763.0</SupportedOSPlatformVersion>
+        <TargetPlatformMinVersion Condition="'$(TargetFramework)' == 'net9.0-windows10.0.19041.0'">10.0.17763.0</TargetPlatformMinVersion>
+        <WindowsPackageType Condition="'$(TargetFramework)' == 'net9.0-windows10.0.19041.0'">None</WindowsPackageType>
     </PropertyGroup>
 
     <ItemGroup>
@@ -61,6 +61,10 @@
     <!-- Keep standalone XcodeGen widget sources out of MAUI globbing -->
     <ItemGroup>
         <None Remove="Widgets\**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+        <PackageReference Include="WidgetCenterProxyBinding" Version="1.0.11" />
     </ItemGroup>
 
     <!-- Embed compiled iOS WidgetKit extension when built by GitHub Actions -->
