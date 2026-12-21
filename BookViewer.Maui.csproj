@@ -10,12 +10,14 @@
 
         <ApplicationTitle>BookViewer</ApplicationTitle>
         <ApplicationId>com.oxsolution.abacusviewer</ApplicationId>
+        <ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">com.bookviewer.android</ApplicationId>
+        <ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">com.bookviewer.ios</ApplicationId>
         <ApplicationVersion>1</ApplicationVersion>
         <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
 
         <!-- iOS -->
         <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net9.0-ios'">14.0</SupportedOSPlatformVersion>
-        <CodesignEntitlements Condition="'$(TargetFramework)' == 'net9.0-ios'">oxsolution.entitlements</CodesignEntitlements>
+        <CodesignEntitlements Condition="'$(TargetFramework)' == 'net9.0-ios'">Platforms/iOS/Entitlements.plist</CodesignEntitlements>
 
         <!-- Mac Catalyst -->
         <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net9.0-maccatalyst'">15.0</SupportedOSPlatformVersion>
@@ -44,7 +46,6 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.0" />
         <PackageReference Include="itext7" Version="8.0.5" />
         <PackageReference Include="itext7.pdfhtml" Version="5.0.5" />
-        <!-- ADD THESE TWO LINES -->
         <PackageReference Include="itext7.bouncy-castle-adapter" Version="8.0.5" />
         <PackageReference Include="Portable.BouncyCastle" Version="1.9.0" />
     </ItemGroup>
@@ -55,5 +56,24 @@
         <MauiImage Include="Resources\Images\*" />
         <MauiFont Include="Resources\Fonts\*" />
         <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- Keep standalone XcodeGen widget sources out of MAUI globbing -->
+    <ItemGroup>
+        <None Remove="Widgets\**" />
+    </ItemGroup>
+
+    <!-- Embed compiled iOS WidgetKit extension when built by GitHub Actions -->
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' And Exists('Platforms/iOS/BookViewerWidgets/Release-iphoneos/BookViewerWidgets.appex')">
+        <AdditionalAppExtensions Include="Platforms/iOS/BookViewerWidgets">
+            <Name>BookViewerWidgets</Name>
+            <BuildOutput>Release-iphoneos</BuildOutput>
+        </AdditionalAppExtensions>
+    </ItemGroup>
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' And !Exists('Platforms/iOS/BookViewerWidgets/Release-iphoneos/BookViewerWidgets.appex') And Exists('Platforms/iOS/BookViewerWidgets/Release-iphonesimulator/BookViewerWidgets.appex')">
+        <AdditionalAppExtensions Include="Platforms/iOS/BookViewerWidgets">
+            <Name>BookViewerWidgets</Name>
+            <BuildOutput>Release-iphonesimulator</BuildOutput>
+        </AdditionalAppExtensions>
     </ItemGroup>
 </Project>
