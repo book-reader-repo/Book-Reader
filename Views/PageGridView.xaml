@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.PageGridView"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
@@ -18,7 +19,7 @@
                         Margin="4,0,0,0"/>
 
                 <Label Grid.Column="1"
-                       Text="Page Overview"
+                       Text="{h:Translate Grid_Title}"
                        Style="{StaticResource NavTitle}"
                        HorizontalTextAlignment="Center"/>
 
@@ -66,7 +67,7 @@
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 10"
                                     BackgroundColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}">
-                                <Label Text="CURRENT"
+                                <Label Text="{h:Translate Grid_Current}"
                                        FontSize="10"
                                        FontAttributes="Bold"
                                        CharacterSpacing="0.5"

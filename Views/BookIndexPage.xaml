@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.BookIndexPage"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
@@ -21,7 +22,7 @@
                                        Spacing="8"
                                        HorizontalOptions="Center"
                                        VerticalOptions="Center">
-                    <Label Text="Book Index"
+                    <Label Text="{h:Translate Index_Title}"
                            Style="{StaticResource NavTitle}"
                            VerticalOptions="Center"/>
 
@@ -40,7 +41,7 @@
 
                 <Button x:Name="IndexRangeButton"
                         Grid.Column="2"
-                        Text="＋ Index"
+                        Text="{h:Translate Index_Add}"
                         Clicked="OnIndexRangeClicked"
                         Style="{StaticResource PrimaryPill}"
                         VerticalOptions="Center"/>
@@ -50,7 +51,7 @@
                         Clicked="OnRefreshClicked"
                         Style="{StaticResource IconButton}"
                         FontSize="18"
-                        ToolTipProperties.Text="Reload index"/>
+                        ToolTipProperties.Text="{h:Translate Index_ReloadTip}"/>
             </Grid>
             <BoxView Style="{StaticResource DividerLine}"/>
         </VerticalStackLayout>
@@ -73,7 +74,7 @@
 
                 <Entry x:Name="SearchEntry"
                        Grid.Column="1"
-                       Placeholder="Search by book ID or name..."
+                       Placeholder="{h:Translate Index_SearchPlaceholder}"
                        BackgroundColor="Transparent"
                        FontSize="15"
                        VerticalOptions="Center"
@@ -109,12 +110,12 @@
                                      HorizontalOptions="Center"
                                      Spacing="10"
                                      Padding="32">
-                    <Label Text="No Indexed Books"
+                    <Label Text="{h:Translate Index_EmptyTitle}"
                            FontSize="18"
                            FontAttributes="Bold"
                            HorizontalTextAlignment="Center"
                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-                    <Label Text="Tap ＋ Index above to scan a range of book IDs into book_index.json."
+                    <Label Text="{h:Translate Index_EmptySubtitle}"
                            Style="{StaticResource Caption}"
                            FontSize="14"
                            HorizontalTextAlignment="Center"/>
@@ -176,7 +177,7 @@
                              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
             <BoxView Style="{StaticResource DividerLine}"/>
             <Label x:Name="StatusLabel"
-                   Text="Ready"
+                   Text="{h:Translate Common_Ready}"
                    Style="{StaticResource Caption}"
                    Margin="18,7"
                    LineBreakMode="TailTruncation"/>

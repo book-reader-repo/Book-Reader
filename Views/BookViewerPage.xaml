@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.BookViewerPage"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
@@ -35,7 +36,7 @@
                             Style="{StaticResource IconButton}"
                             FontSize="19"
                             IsEnabled="False"
-                            ToolTipProperties.Text="All Pages"/>
+                            ToolTipProperties.Text="{h:Translate Viewer_AllPagesTip}"/>
 
                     <Button x:Name="FocusToggleButton"
                             Grid.Column="3"
@@ -43,7 +44,7 @@
                             Clicked="OnToggleFocusModeClicked"
                             Style="{StaticResource IconButton}"
                             FontSize="16"
-                            ToolTipProperties.Text="Toggle Distraction-Free Mode"/>
+                            ToolTipProperties.Text="{h:Translate Viewer_FocusModeTip}"/>
                 </Grid>
                 <BoxView Style="{StaticResource DividerLine}"/>
             </VerticalStackLayout>
@@ -126,14 +127,14 @@
 
                             <!-- 2. Export PDF -->
                             <Button x:Name="ExportPdfButton"
-                                    Text="⤓ Export PDF"
+                                    Text="{h:Translate Viewer_ExportPdf}"
                                     Clicked="OnExportPdfClicked"
                                     Style="{StaticResource TintedChip}"
                                     IsEnabled="False"/>
 
                             <!-- 3. Spread Mode -->
                             <Button x:Name="SideBySideButton"
-                                    Text="▯ 1 Page"
+                                    Text="{h:Translate Viewer_OnePage}"
                                     Clicked="OnSideBySideClicked"
                                     Style="{StaticResource TintedChip}"
                                     IsEnabled="False"/>
@@ -183,7 +184,7 @@
 
                             <!-- 5. Studio Tools Overflow Pill -->
                             <Button x:Name="StudioToolsButton"
-                                    Text="Tools ▾"
+                                    Text="{h:Translate Viewer_Tools}"
                                     Clicked="OnStudioToolsClicked"
                                     Style="{StaticResource TintedChip}"/>
                         </HorizontalStackLayout>
@@ -193,7 +194,7 @@
                 <!-- Restore Dock Pill when in Fullscreen Focus Mode -->
                 <Button x:Name="RestoreDockButton"
                         Grid.ColumnSpan="2"
-                        Text="Show Controls"
+                        Text="{h:Translate Viewer_ShowControls}"
                         IsVisible="False"
                         Clicked="OnToggleFocusModeClicked"
                         Style="{StaticResource PrimaryPill}"
@@ -227,7 +228,7 @@
                     <Button Grid.Column="0" Text="‹" Clicked="OnAssessmentBackClicked"
                             Style="{StaticResource IconButton}" FontSize="26" Margin="4,0,0,0"/>
 
-                    <Label x:Name="AssessmentTitleLabel" Grid.Column="1" Text="Activity"
+                    <Label x:Name="AssessmentTitleLabel" Grid.Column="1" Text="{h:Translate Viewer_Activity}"
                            Style="{StaticResource NavTitle}"
                            HorizontalTextAlignment="Center" LineBreakMode="TailTruncation"/>
 

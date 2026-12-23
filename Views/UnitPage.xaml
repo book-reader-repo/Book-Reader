@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.UnitPage"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
@@ -78,7 +79,7 @@
                 </VerticalStackLayout.GestureRecognizers>
 
                 <Label x:Name="ContentsTabLabel"
-                       Text="Lessons &amp; Sections"
+                       Text="{h:Translate Unit_LessonsTab}"
                        FontSize="14"
                        FontAttributes="Bold"
                        HorizontalTextAlignment="Center"/>
@@ -95,7 +96,7 @@
                 </VerticalStackLayout.GestureRecognizers>
 
                 <Label x:Name="ResourcesTabLabel"
-                       Text="Media &amp; Resources"
+                       Text="{h:Translate Unit_ResourcesTab}"
                        FontSize="14"
                        HorizontalTextAlignment="Center"/>
 
@@ -173,7 +174,7 @@
                 </CollectionView.Footer>
 
                 <CollectionView.EmptyView>
-                    <Label Text="No media or resources in this unit."
+                    <Label Text="{h:Translate Unit_EmptyResources}"
                            Style="{StaticResource Caption}"
                            FontSize="14"
                            Padding="28"

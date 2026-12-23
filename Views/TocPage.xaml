@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.TocPage"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
@@ -17,7 +18,7 @@
                         FontSize="26"
                         Margin="4,0,0,0"/>
 
-                <Label Text="Table of Contents"
+                <Label Text="{h:Translate Toc_Title}"
                        Grid.Column="1"
                        Style="{StaticResource NavTitle}"
                        HorizontalTextAlignment="Center"/>
@@ -67,7 +68,7 @@
                                         StrokeShape="RoundRectangle 6"
                                         BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}">
                                     <Label x:Name="BookIdBadge"
-                                           Text="BOOK"
+                                           Text="{h:Translate Toc_BookBadge}"
                                            FontSize="11"
                                            FontAttributes="Bold"
                                            TextColor="{AppThemeBinding Light={StaticResource Accent}, Dark={StaticResource AccentDark}}"/>
@@ -90,7 +91,7 @@
                     </Border>
 
                     <Label x:Name="SectionHeaderLabel"
-                           Text="UNITS &amp; CHAPTERS"
+                           Text="{h:Translate Toc_UnitsSection}"
                            Style="{StaticResource SectionHeader}"
                            Margin="4,4,4,0"/>
                 </VerticalStackLayout>

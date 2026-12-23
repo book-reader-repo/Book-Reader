@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:behaviors="clr-namespace:BookViewer.Behaviors"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.LibraryPage"
              x:Name="LibraryPageRoot"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
@@ -16,7 +17,7 @@
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                 <HorizontalStackLayout Grid.Column="0" Spacing="10" VerticalOptions="Center">
                     <Label x:Name="TitleLabel"
-                           Text="My Bookshelf"
+                           Text="{h:Translate Lib_Title}"
                            Style="{StaticResource LargeTitle}"
                            VerticalOptions="Center"/>
 
@@ -35,7 +36,7 @@
 
                 <Button x:Name="AddBookButton"
                         Grid.Column="1"
-                        Text="＋ Add Book"
+                        Text="{h:Translate Lib_AddBook}"
                         Clicked="OnDownloadClicked"
                         Style="{StaticResource PrimaryPill}"
                         VerticalOptions="Center"/>
@@ -66,7 +67,7 @@
 
                     <Entry x:Name="SearchEntry"
                            Grid.Column="1"
-                           Placeholder="Search bookshelf by title or ID..."
+                           Placeholder="{h:Translate Lib_SearchPlaceholder}"
                            BackgroundColor="Transparent"
                            FontSize="15"
                            VerticalOptions="Center"
@@ -128,7 +129,7 @@
                             <VerticalStackLayout Grid.Column="1"
                                                  VerticalOptions="Center"
                                                  Spacing="4">
-                                <Label Text="CONTINUE READING"
+                                <Label Text="{h:Translate Lib_ContinueReading}"
                                        FontSize="10"
                                        FontAttributes="Bold"
                                        CharacterSpacing="0.9"
@@ -148,14 +149,14 @@
                             </VerticalStackLayout>
 
                             <Button Grid.Column="2"
-                                    Text="Resume"
+                                    Text="{h:Translate Lib_Resume}"
                                     Clicked="OnContinueReadingClicked"
                                     Style="{StaticResource PrimaryPill}"
                                     VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
-                    <Label Text="ALL VOLUMES"
+                    <Label Text="{h:Translate Lib_AllVolumes}"
                            Style="{StaticResource SectionHeader}"
                            Margin="2,4,0,0"/>
                 </VerticalStackLayout>
@@ -173,12 +174,12 @@
                                      HorizontalOptions="Center"
                                      Spacing="10"
                                      Padding="36">
-                    <Label Text="Your Bookshelf is Empty"
+                    <Label Text="{h:Translate Lib_EmptyTitle}"
                            FontSize="19"
                            FontAttributes="Bold"
                            HorizontalTextAlignment="Center"
                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"/>
-                    <Label Text="Tap ＋ Add Book above to download your first interactive textbook."
+                    <Label Text="{h:Translate Lib_EmptySubtitle}"
                            Style="{StaticResource Caption}"
                            FontSize="14"
                            HorizontalTextAlignment="Center"/>
@@ -293,16 +294,16 @@
                        Margin="4,0,6,0"/>
 
                 <Button x:Name="ExportSelectedButton"
-                        Text="Export PDF"
+                        Text="{h:Translate Lib_ExportPdf}"
                         Style="{StaticResource PrimaryPill}"
                         Clicked="OnExportSelectedClicked"/>
 
                 <Button x:Name="DeleteSelectedButton"
-                        Text="Delete"
+                        Text="{h:Translate Lib_Delete}"
                         Style="{StaticResource DangerPill}"
                         Clicked="OnDeleteSelectedClicked"/>
 
-                <Button Text="Done"
+                <Button Text="{h:Translate Lib_Done}"
                         Style="{StaticResource TintedChip}"
                         Clicked="OnExitSelectModeClicked"/>
             </HorizontalStackLayout>
@@ -313,7 +314,7 @@
                              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
             <BoxView Style="{StaticResource DividerLine}"/>
             <Label x:Name="StatusLabel"
-                   Text="Ready"
+                   Text="{h:Translate Common_Ready}"
                    Style="{StaticResource Caption}"
                    Margin="20,7"
                    LineBreakMode="TailTruncation"/>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:h="clr-namespace:BookViewer.Helpers"
              x:Class="BookViewer.Views.LogPage"
              BackgroundColor="{AppThemeBinding Light={StaticResource Canvas}, Dark={StaticResource CanvasDark}}">
 
@@ -16,11 +17,11 @@
                         Style="{StaticResource IconButton}"
                         FontSize="26"/>
                 <Label Grid.Column="1"
-                       Text="Diagnostics Console"
+                       Text="{h:Translate Log_Title}"
                        Style="{StaticResource NavTitle}"
                        HorizontalTextAlignment="Center"/>
                 <Button Grid.Column="2"
-                        Text="Copy Log"
+                        Text="{h:Translate Log_Copy}"
                         Clicked="OnCopyClicked"
                         Style="{StaticResource PrimaryPill}"/>
             </Grid>
