@@ -3,6 +3,7 @@ using Android.Appwidget;
 using Android.Content;
 using Android.Graphics;
 using Android.Widget;
+using BookViewer.Resources.Strings;
 using BookViewer.Services;
 using System.IO;
 using System.Text.Json;
@@ -11,7 +12,7 @@ using Resource = global::BookViewer.Maui.Resource;
 
 namespace BookViewer.Platforms.Android.Widgets
 {
-    [BroadcastReceiver(Label = "Continue Reading", Exported = true)]
+    [BroadcastReceiver(Label = "@string/widget_cr_label", Exported = true)]
     [IntentFilter(new[] { "android.appwidget.action.APPWIDGET_UPDATE" })]
     [MetaData("android.appwidget.provider", Resource = "@xml/widget_continue_reading_info")]
     public class ContinueReadingWidgetProvider : AppWidgetProvider
@@ -42,14 +43,14 @@ namespace BookViewer.Platforms.Android.Widgets
 
                 if (string.IsNullOrEmpty(state.LastBookFolder))
                 {
-                    views.SetTextViewText(Resource.Id.widget_cr_title, "No book opened yet");
-                    views.SetTextViewText(Resource.Id.widget_cr_subtitle, "Tap to open your bookshelf");
+                    views.SetTextViewText(Resource.Id.widget_cr_title, AppResources.Widget_Cr_NoBookTitle);
+                    views.SetTextViewText(Resource.Id.widget_cr_subtitle, AppResources.Widget_Cr_NoBookSubtitle);
                 }
                 else
                 {
                     views.SetTextViewText(Resource.Id.widget_cr_title, state.LastBookTitle);
                     string subtitle = state.LastPageIndex >= 0 && state.LastTotalPages > 0
-                        ? $"Page {state.LastPageIndex + 1} of {state.LastTotalPages}"
+                        ? string.Format(AppResources.Widget_Cr_PageOf, state.LastPageIndex + 1, state.LastTotalPages)
                         : state.LastBookIdLabel;
                     views.SetTextViewText(Resource.Id.widget_cr_subtitle, subtitle);
 

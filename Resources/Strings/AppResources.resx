@@ -173,4 +173,16 @@
   <data name="Unit_PageShortFormat" xml:space="preserve">
     <value>p. {0}</value>
   </data>
+  <data name="Widget_Cr_NoBookTitle" xml:space="preserve">
+    <value>No book opened yet</value>
+  </data>
+  <data name="Widget_Cr_NoBookSubtitle" xml:space="preserve">
+    <value>Tap to open your bookshelf</value>
+  </data>
+  <data name="Widget_Cr_PageOf" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="Widget_Rt_StartReading" xml:space="preserve">
+    <value>Start reading to track time</value>
+  </data>
 </root>

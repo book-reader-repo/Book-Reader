@@ -173,4 +173,16 @@
   <data name="Unit_PageShortFormat" xml:space="preserve">
     <value>第 {0} 頁</value>
   </data>
+  <data name="Widget_Cr_NoBookTitle" xml:space="preserve">
+    <value>尚未開啟書籍</value>
+  </data>
+  <data name="Widget_Cr_NoBookSubtitle" xml:space="preserve">
+    <value>點擊開啟你的書櫃</value>
+  </data>
+  <data name="Widget_Cr_PageOf" xml:space="preserve">
+    <value>第 {0} 頁，共 {1} 頁</value>
+  </data>
+  <data name="Widget_Rt_StartReading" xml:space="preserve">
+    <value>開始閱讀以追蹤時間</value>
+  </data>
 </root>
