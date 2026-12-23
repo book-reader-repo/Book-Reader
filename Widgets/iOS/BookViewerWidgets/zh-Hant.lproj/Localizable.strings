@@ -1,0 +1,29 @@
+/* ContinueReadingWidget */
+"cr.display_name" = "繼續閱讀";
+"cr.description" = "從上次中斷的地方繼續閱讀。";
+"cr.badge" = "繼續閱讀";
+"cr.untitled" = "未命名書籍";
+"cr.no_book" = "尚無書籍";
+"cr.bookshelf_ready" = "你的書櫃已準備就緒";
+"cr.open_bookshelf" = "開啟你的書櫃";
+"cr.page_of" = "第 %1$d 頁，共 %2$d 頁";
+"cr.resume" = "繼續";
+
+/* ReadingTimeWidget */
+"rt.display_name" = "閱讀時間";
+"rt.description" = "總閱讀時間與你最常閱讀的 4 本書。";
+"rt.total_read" = "總閱讀時間";
+"rt.no_sessions" = "尚無閱讀紀錄";
+"rt.top_books" = "前 %d 本書";
+"rt.widget_setup" = "小工具設定";
+"rt.no_time_yet" = "尚無閱讀時間";
+"rt.start_reading" = "開始閱讀以追蹤你最常閱讀的書籍。";
+"rt.open_book_summary" = "開啟書籍以開始建立你的閱讀摘要。";
+"rt.untitled" = "未命名書籍";
+
+/* Shared / Controls */
+"widget.refresh_intent_title" = "重新整理 BookViewer 小工具";
+"widget.refresh_accessibility" = "重新整理小工具";
+"duration.seconds" = "%lld 秒";
+"duration.minutes" = "%lld 分鐘";
+"duration.hours_minutes" = "%lld 小時 %lld 分鐘";

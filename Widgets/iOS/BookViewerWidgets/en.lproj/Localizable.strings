@@ -1,0 +1,29 @@
+/* ContinueReadingWidget */
+"cr.display_name" = "Continue Reading";
+"cr.description" = "Pick up right where you left off.";
+"cr.badge" = "CONTINUE READING";
+"cr.untitled" = "Untitled";
+"cr.no_book" = "No Book Yet";
+"cr.bookshelf_ready" = "Your Bookshelf is Ready";
+"cr.open_bookshelf" = "Open your bookshelf";
+"cr.page_of" = "Page %1$d of %2$d";
+"cr.resume" = "Resume";
+
+/* ReadingTimeWidget */
+"rt.display_name" = "Reading Time";
+"rt.description" = "Total reading time and your top 4 books.";
+"rt.total_read" = "TOTAL READ";
+"rt.no_sessions" = "No sessions yet";
+"rt.top_books" = "Top %d books";
+"rt.widget_setup" = "Widget setup";
+"rt.no_time_yet" = "No reading time yet";
+"rt.start_reading" = "Start reading to track your top books.";
+"rt.open_book_summary" = "Open a book to start building your reading summary.";
+"rt.untitled" = "Untitled";
+
+/* Shared / Controls */
+"widget.refresh_intent_title" = "Refresh BookViewer Widgets";
+"widget.refresh_accessibility" = "Refresh widget";
+"duration.seconds" = "%llds";
+"duration.minutes" = "%lldm";
+"duration.hours_minutes" = "%lldh %lldm";
