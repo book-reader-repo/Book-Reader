@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_cr_label">繼續閱讀</string>
+    <string name="widget_rt_label">閱讀時間</string>
+</resources>
