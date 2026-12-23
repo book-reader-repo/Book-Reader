@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
-using BookViewer.Resources.Strings;
+using BookViewer.Maui.Resources.Strings;
 
 namespace BookViewer.Helpers;
 
