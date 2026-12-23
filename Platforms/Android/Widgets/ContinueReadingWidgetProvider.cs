@@ -3,7 +3,7 @@ using Android.Appwidget;
 using Android.Content;
 using Android.Graphics;
 using Android.Widget;
-using BookViewer.Resources.Strings;
+using BookViewer.Helpers;
 using BookViewer.Services;
 using System.IO;
 using System.Text.Json;
