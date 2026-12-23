@@ -8,6 +8,9 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
 
+        <!-- Default fallback language for .resx localization -->
+        <NeutralLanguage>en</NeutralLanguage>
+
         <ApplicationTitle>BookViewer</ApplicationTitle>
         <ApplicationId>com.oxsolution.abacusviewer</ApplicationId>
         <ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">com.bookviewer.android</ApplicationId>
@@ -56,6 +59,19 @@
         <MauiImage Include="Resources\Images\*" />
         <MauiFont Include="Resources\Fonts\*" />
         <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- Localization Resources (.resx) -->
+    <ItemGroup>
+        <EmbeddedResource Update="Resources\Strings\AppResources.resx">
+            <Generator>PublicResXFileCodeGenerator</Generator>
+            <LastGenOutput>AppResources.Designer.cs</LastGenOutput>
+        </EmbeddedResource>
+        <Compile Update="Resources\Strings\AppResources.Designer.cs">
+            <DesignTime>True</DesignTime>
+            <AutoGen>True</AutoGen>
+            <DependentUpon>AppResources.resx</DependentUpon>
+        </Compile>
     </ItemGroup>
 
     <!-- Keep standalone XcodeGen widget sources out of MAUI globbing -->
