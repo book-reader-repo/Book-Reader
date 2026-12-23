@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="Toc_Title" xml:space="preserve">
+    <value>目錄</value>
+  </data>
+  <data name="Toc_BookBadge" xml:space="preserve">
+    <value>書籍</value>
+  </data>
+  <data name="Toc_UnitsSection" xml:space="preserve">
+    <value>單元與章節</value>
+  </data>
+  <data name="Grid_Title" xml:space="preserve">
+    <value>頁面總覽</value>
+  </data>
+  <data name="Grid_Current" xml:space="preserve">
+    <value>目前頁面</value>
+  </data>
+  <data name="Grid_PageFormat" xml:space="preserve">
+    <value>第 {0} 頁</value>
+  </data>
+  <data name="Log_Title" xml:space="preserve">
+    <value>診斷控制台</value>
+  </data>
+  <data name="Log_Copy" xml:space="preserve">
+    <value>複製記錄</value>
+  </data>
+  <data name="Lib_Title" xml:space="preserve">
+    <value>我的書櫃</value>
+  </data>
+  <data name="Lib_AddBook" xml:space="preserve">
+    <value>＋ 新增書籍</value>
+  </data>
+  <data name="Lib_SearchPlaceholder" xml:space="preserve">
+    <value>依書名或編號搜尋書櫃…</value>
+  </data>
+  <data name="Lib_ContinueReading" xml:space="preserve">
+    <value>繼續閱讀</value>
+  </data>
+  <data name="Lib_Resume" xml:space="preserve">
+    <value>繼續</value>
+  </data>
+  <data name="Lib_AllVolumes" xml:space="preserve">
+    <value>所有書籍</value>
+  </data>
+  <data name="Lib_EmptyTitle" xml:space="preserve">
+    <value>書櫃目前是空的</value>
+  </data>
+  <data name="Lib_EmptySubtitle" xml:space="preserve">
+    <value>點擊上方「＋ 新增書籍」以下載你的第一本互動教科書。</value>
+  </data>
+  <data name="Lib_SelectedFormat" xml:space="preserve">
+    <value>已選取 {0} 項</value>
+  </data>
+  <data name="Lib_ExportPdf" xml:space="preserve">
+    <value>匯出 PDF</value>
+  </data>
+  <data name="Lib_Delete" xml:space="preserve">
+    <value>刪除</value>
+  </data>
+  <data name="Lib_Done" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="Common_Ready" xml:space="preserve">
+    <value>就緒</value>
+  </data>
+  <data name="Viewer_AllPagesTip" xml:space="preserve">
+    <value>所有頁面</value>
+  </data>
+  <data name="Viewer_FocusModeTip" xml:space="preserve">
+    <value>切換專注閱讀模式</value>
+  </data>
+  <data name="Viewer_ExportPdf" xml:space="preserve">
+    <value>⤓ 匯出 PDF</value>
+  </data>
+  <data name="Viewer_OnePage" xml:space="preserve">
+    <value>▯ 單頁</value>
+  </data>
+  <data name="Viewer_Tools" xml:space="preserve">
+    <value>工具 ▾</value>
+  </data>
+  <data name="Viewer_ShowControls" xml:space="preserve">
+    <value>顯示控制列</value>
+  </data>
+  <data name="Viewer_Activity" xml:space="preserve">
+    <value>互動活動</value>
+  </data>
+  <data name="Index_Title" xml:space="preserve">
+    <value>書籍索引</value>
+  </data>
+  <data name="Index_Add" xml:space="preserve">
+    <value>＋ 建立索引</value>
+  </data>
+  <data name="Index_ReloadTip" xml:space="preserve">
+    <value>重新載入索引</value>
+  </data>
+  <data name="Index_SearchPlaceholder" xml:space="preserve">
+    <value>依書籍編號或名稱搜尋…</value>
+  </data>
+  <data name="Index_EmptyTitle" xml:space="preserve">
+    <value>尚無索引書籍</value>
+  </data>
+  <data name="Index_EmptySubtitle" xml:space="preserve">
+    <value>點擊上方「＋ 建立索引」掃描書籍編號範圍並存入 book_index.json。</value>
+  </data>
+  <data name="Unit_LessonsTab" xml:space="preserve">
+    <value>課節與單元</value>
+  </data>
+  <data name="Unit_ResourcesTab" xml:space="preserve">
+    <value>媒體與資源</value>
+  </data>
+  <data name="Unit_EmptyResources" xml:space="preserve">
+    <value>此單元沒有媒體或資源。</value>
+  </data>
+  <data name="Unit_PageShortFormat" xml:space="preserve">
+    <value>第 {0} 頁</value>
+  </data>
+</root>

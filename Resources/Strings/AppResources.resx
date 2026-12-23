@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="Toc_Title" xml:space="preserve">
+    <value>Table of Contents</value>
+  </data>
+  <data name="Toc_BookBadge" xml:space="preserve">
+    <value>BOOK</value>
+  </data>
+  <data name="Toc_UnitsSection" xml:space="preserve">
+    <value>UNITS &amp; CHAPTERS</value>
+  </data>
+  <data name="Grid_Title" xml:space="preserve">
+    <value>Page Overview</value>
+  </data>
+  <data name="Grid_Current" xml:space="preserve">
+    <value>CURRENT</value>
+  </data>
+  <data name="Grid_PageFormat" xml:space="preserve">
+    <value>Page {0}</value>
+  </data>
+  <data name="Log_Title" xml:space="preserve">
+    <value>Diagnostics Console</value>
+  </data>
+  <data name="Log_Copy" xml:space="preserve">
+    <value>Copy Log</value>
+  </data>
+  <data name="Lib_Title" xml:space="preserve">
+    <value>My Bookshelf</value>
+  </data>
+  <data name="Lib_AddBook" xml:space="preserve">
+    <value>＋ Add Book</value>
+  </data>
+  <data name="Lib_SearchPlaceholder" xml:space="preserve">
+    <value>Search bookshelf by title or ID...</value>
+  </data>
+  <data name="Lib_ContinueReading" xml:space="preserve">
+    <value>CONTINUE READING</value>
+  </data>
+  <data name="Lib_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Lib_AllVolumes" xml:space="preserve">
+    <value>ALL VOLUMES</value>
+  </data>
+  <data name="Lib_EmptyTitle" xml:space="preserve">
+    <value>Your Bookshelf is Empty</value>
+  </data>
+  <data name="Lib_EmptySubtitle" xml:space="preserve">
+    <value>Tap ＋ Add Book above to download your first interactive textbook.</value>
+  </data>
+  <data name="Lib_SelectedFormat" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="Lib_ExportPdf" xml:space="preserve">
+    <value>Export PDF</value>
+  </data>
+  <data name="Lib_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Lib_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Common_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Viewer_AllPagesTip" xml:space="preserve">
+    <value>All Pages</value>
+  </data>
+  <data name="Viewer_FocusModeTip" xml:space="preserve">
+    <value>Toggle Distraction-Free Mode</value>
+  </data>
+  <data name="Viewer_ExportPdf" xml:space="preserve">
+    <value>⤓ Export PDF</value>
+  </data>
+  <data name="Viewer_OnePage" xml:space="preserve">
+    <value>▯ 1 Page</value>
+  </data>
+  <data name="Viewer_Tools" xml:space="preserve">
+    <value>Tools ▾</value>
+  </data>
+  <data name="Viewer_ShowControls" xml:space="preserve">
+    <value>Show Controls</value>
+  </data>
+  <data name="Viewer_Activity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="Index_Title" xml:space="preserve">
+    <value>Book Index</value>
+  </data>
+  <data name="Index_Add" xml:space="preserve">
+    <value>＋ Index</value>
+  </data>
+  <data name="Index_ReloadTip" xml:space="preserve">
+    <value>Reload index</value>
+  </data>
+  <data name="Index_SearchPlaceholder" xml:space="preserve">
+    <value>Search by book ID or name...</value>
+  </data>
+  <data name="Index_EmptyTitle" xml:space="preserve">
+    <value>No Indexed Books</value>
+  </data>
+  <data name="Index_EmptySubtitle" xml:space="preserve">
+    <value>Tap ＋ Index above to scan a range of book IDs into book_index.json.</value>
+  </data>
+  <data name="Unit_LessonsTab" xml:space="preserve">
+    <value>Lessons &amp; Sections</value>
+  </data>
+  <data name="Unit_ResourcesTab" xml:space="preserve">
+    <value>Media &amp; Resources</value>
+  </data>
+  <data name="Unit_EmptyResources" xml:space="preserve">
+    <value>No media or resources in this unit.</value>
+  </data>
+  <data name="Unit_PageShortFormat" xml:space="preserve">
+    <value>p. {0}</value>
+  </data>
+</root>
